@@ -57,3 +57,28 @@ async def test_no_track_renders_without_error(frame):
     bar = frame.query_one("#playback-bar", PlaybackBar)
     bar.update_track(None)
     assert bar.query_one("#pb-track-info", _TrackInfo) is not None
+
+
+async def test_footer_lives_inside_playlist_sidebar(frame):
+    sidebar = frame.query_one("#playlist-sidebar")
+    assert sidebar.query_one("#app-footer", FooterBar) is not None
+
+
+async def test_footer_left_the_bottom_stack(frame):
+    bottom = frame.query_one("#bottom-stack")
+    assert not bottom.query("#app-footer")
+
+
+async def test_active_page_highlight_survives_the_move(frame):
+    # Review Focus 5
+    footer = frame.query_one("#app-footer", FooterBar)
+    footer.set_active_page("search")
+    assert frame.query_one("#footer-search", _FooterButton).is_active
+
+
+async def test_hiding_sidebar_keeps_app_alive(frame):
+    # Review Focus 1
+    frame._apply_playlist_sidebar(False)
+    assert frame.query_one("#playlist-sidebar").has_class("hidden")
+    assert frame.query_one("#app-footer", FooterBar) is not None  # aún resoluble
+    frame._apply_playlist_sidebar(True)

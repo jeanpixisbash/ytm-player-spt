@@ -15,6 +15,7 @@ from textual.widget import Widget
 from textual.widgets import Input, Label, ListItem, ListView, Rule, Static
 
 from ytm_player.config.settings import get_settings
+from ytm_player.ui.playback_bar import FooterBar
 from ytm_player.ui.selection_info_bar import SelectionChanged
 from ytm_player.utils.formatting import copy_to_clipboard, truncate
 
@@ -443,7 +444,7 @@ class PlaylistSidebar(Widget):
     PlaylistSidebar {
         width: 30;
         height: 1fr;
-        border-right: solid $border;
+        border: round $primary;
     }
 
     PlaylistSidebar.hidden {
@@ -522,6 +523,8 @@ class PlaylistSidebar(Widget):
         yield Rule(id="ps-separator")
         yield LibraryPanel("Playlists", id="ps-playlists", instant_select=True)
         yield Rule(id="ps-separator-bottom")
+        # Page navigation tabs live at the bottom of the sidebar.
+        yield FooterBar(id="app-footer")
 
     def on_mount(self) -> None:
         settings = get_settings()

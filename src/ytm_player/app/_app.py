@@ -53,7 +53,7 @@ from ytm_player.services.shuffle_prefs import ShufflePreferences
 from ytm_player.services.stream import StreamResolver
 from ytm_player.services.ytmusic import YTMusicService
 from ytm_player.ui.header_bar import HeaderBar
-from ytm_player.ui.playback_bar import FooterBar, PlaybackBar
+from ytm_player.ui.playback_bar import PlaybackBar
 from ytm_player.ui.selection_info_bar import SelectionInfoBar
 from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar
 from ytm_player.ui.sidebars.playlist_sidebar import PlaylistSidebar
@@ -600,7 +600,6 @@ class YTMPlayerApp(
         with Vertical(id="bottom-stack"):
             yield SelectionInfoBar(id="selection-info-bar")
             yield PlaybackBar(id="playback-bar")
-            yield FooterBar(id="app-footer")
         with Horizontal(id="app-body"):
             yield PlaylistSidebar(id="playlist-sidebar")
             yield Container(id="main-content")

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from rich.text import Text
 from textual.app import ComposeResult
-from textual.containers import Horizontal
+from textual.containers import Horizontal, Vertical
 from textual.events import Click, MouseScrollDown, MouseScrollUp
 from textual.message import Message
 from textual.reactive import reactive
@@ -521,15 +521,15 @@ class FooterBar(Widget):
     DEFAULT_CSS = """
     FooterBar {
         dock: bottom;
-        height: 1;
+        height: auto;
         background: $background;
     }
     FooterBar #footer-inner {
-        height: 1;
+        height: auto;
         width: 1fr;
     }
-    FooterBar #footer-help {
-        dock: right;
+    FooterBar _FooterButton {
+        width: 1fr;
     }
     """
 
@@ -543,7 +543,7 @@ class FooterBar(Widget):
     }
 
     def compose(self) -> ComposeResult:
-        with Horizontal(id="footer-inner"):
+        with Vertical(id="footer-inner"):
             # Page navigation (transport now lives in the playback bar).
             yield _FooterButton("Library", "library", id="footer-library")
             yield _FooterButton("Search", "search", id="footer-search")
