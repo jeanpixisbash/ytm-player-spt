@@ -12,13 +12,10 @@ from textual.widgets import Static
 
 
 class HeaderBar(Widget):
-    """Top bar with toggle buttons for playlist and lyrics sidebars."""
+    """Top bar with navigation and panel buttons."""
 
     class TogglePlaylistSidebar(Message):
         """Emitted when the playlist sidebar toggle is clicked."""
-
-    class ToggleLyricsSidebar(Message):
-        """Emitted when the lyrics sidebar toggle is clicked."""
 
     class ShowLyrics(Message):
         """Emitted when the Lyrics button is clicked (opens the popup)."""
@@ -63,9 +60,6 @@ class HeaderBar(Widget):
         color: $primary;
         text-style: bold;
     }
-    HeaderBar .hb-toggle.dimmed {
-        text-style: dim;
-    }
     HeaderBar #back-btn {
         display: none;
     }
@@ -81,8 +75,6 @@ class HeaderBar(Widget):
     """
 
     is_playlist_on: reactive[bool] = reactive(False)
-    is_lyrics_on: reactive[bool] = reactive(False)
-    is_lyrics_dimmed: reactive[bool] = reactive(False)
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="header-inner"):
@@ -121,25 +113,6 @@ class HeaderBar(Widget):
                 btn.add_class("active")
             else:
                 btn.remove_class("active")
-        except Exception:
-            pass
-
-    def set_lyrics_state(self, is_open: bool) -> None:
-        self.is_lyrics_on = is_open
-        self._apply_lyrics_classes()
-
-    def set_lyrics_dimmed(self, dimmed: bool) -> None:
-        self.is_lyrics_dimmed = dimmed
-        self._apply_lyrics_classes()
-
-    def _apply_lyrics_classes(self) -> None:
-        try:
-            btn = self.query_one("#toggle-lyrics", Static)
-            btn.remove_class("active", "dimmed")
-            if self.is_lyrics_dimmed:
-                btn.add_class("dimmed")
-            elif self.is_lyrics_on:
-                btn.add_class("active")
         except Exception:
             pass
 

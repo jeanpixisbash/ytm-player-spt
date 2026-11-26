@@ -61,7 +61,6 @@ class _Host(TrackActionsMixin, PlaybackMixin, NavigationMixin, App[None]):
         self._active_library_playlist_id = None
         self._sidebar_per_page = {}
         self._sidebar_default = True
-        self._lyrics_sidebar_open = False
         self._context_seq = 0
         self._active_pane = "content"
         self._nav_idle = asyncio.Event()
@@ -77,9 +76,6 @@ class _Host(TrackActionsMixin, PlaybackMixin, NavigationMixin, App[None]):
         yield Container(id="main-content")
 
     def _apply_playlist_sidebar(self, visible: bool) -> None:
-        pass
-
-    def _apply_lyrics_sidebar(self, visible: bool) -> None:
         pass
 
     def loaded(self) -> list[str]:

@@ -5,7 +5,7 @@ rendering, the current-line highlight with centred auto-scroll, transliteration,
 RTL handling, and player-event wiring. It knows nothing about where it is shown,
 so it can live inside a popup (or anywhere).
 
-Moved out of ``ui/sidebars/lyrics_sidebar.py``; internal ids are ``#lv-*``.
+Moved out of the former lyrics sidebar; internal ids are ``#lv-*``.
 """
 
 from __future__ import annotations
@@ -155,9 +155,15 @@ class LyricsView(Widget):
 
     def on_mount(self) -> None:
         self.query_one("#lv-scroll").display = False
-        settings = getattr(self.app, "settings", None)
-        if settings:
-            self._transliteration_enabled = settings.lyrics.transliteration
+        # Prefer the app-level preference (persisted across sessions); fall
+        # back to the config default when the host has none (e.g. tests).
+        app_enabled = getattr(self.app, "_transliteration_enabled", None)
+        if app_enabled is not None:
+            self._transliteration_enabled = app_enabled
+        else:
+            settings = getattr(self.app, "settings", None)
+            if settings:
+                self._transliteration_enabled = settings.lyrics.transliteration
         self._ensure_player_events()
 
     def on_unmount(self) -> None:
@@ -472,6 +478,10 @@ class LyricsView(Widget):
     def toggle_transliteration(self) -> None:
         """Toggle transliteration display and rebuild the lyrics view."""
         self._transliteration_enabled = not self._transliteration_enabled
+        # Persist the choice on the app so it survives across popup opens
+        # and sessions (session.json).
+        if hasattr(self.app, "_transliteration_enabled"):
+            self.app._transliteration_enabled = self._transliteration_enabled
         if self._is_synced and self._synced_lines:
             self._build_synced_view()
             # Force immediate re-highlight so there's no flash of unhighlighted text.
@@ -499,8 +509,6 @@ class LyricsView(Widget):
                 self._scroll_to_top()
             case Action.GO_BOTTOM:
                 self._scroll_to_bottom()
-            case Action.TOGGLE_TRANSLITERATION:
-                self.toggle_transliteration()
 
     def _manual_scroll(self, lines: int) -> None:
         self._auto_scroll = False

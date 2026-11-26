@@ -84,13 +84,13 @@ def _key_host() -> MagicMock:
 class TestModifierOnlyKeys:
     """Regression for #178: kitty also sends a key event for the Shift press."""
 
-    async def test_g_shift_l_opens_the_lyrics(self):
+    async def test_g_shift_y_opens_liked_songs(self):
         host = _key_host()
 
-        for event in (Key("g", "g"), Key("left_shift", None), Key("L", "L")):
+        for event in (Key("g", "g"), Key("left_shift", None), Key("y", "y")):
             await KeyHandlingMixin.on_key(host, event)
 
-        host._handle_action.assert_awaited_once_with(Action.LYRICS, 1)
+        host._handle_action.assert_awaited_once_with(Action.LIKED_SONGS, 1)
 
     async def test_count_survives_a_shift_press(self):
         host = _key_host()

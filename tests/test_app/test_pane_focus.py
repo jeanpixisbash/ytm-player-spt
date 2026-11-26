@@ -7,7 +7,7 @@ Three layers are exercised:
 2. SidebarMixin — the pane-focus state machine (which pane becomes active,
    auto-show, cycle order, reset-on-hide).
 3. KeyHandlingMixin — movement/select/filter actions are routed to the
-   active pane (sidebar / lyrics) instead of always the current page.
+   active pane (the Playlists sidebar) instead of always the current page.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from ytm_player.app._keys import KeyHandlingMixin
-from ytm_player.app._sidebar import PANE_CONTENT, PANE_LYRICS, PANE_PLAYLISTS, SidebarMixin
+from ytm_player.app._sidebar import PANE_CONTENT, PANE_PLAYLISTS, SidebarMixin
 from ytm_player.config.keymap import Action, KeyMap, MatchResult
 
 # ── Layer 1: KeyMap default bindings ────────────────────────────────
@@ -63,7 +63,6 @@ def _make_sidebar_host(
     *,
     active_pane: str = PANE_CONTENT,
     sidebar_visible: bool = True,
-    lyrics_open: bool = False,
 ) -> tuple[SidebarMixin, SimpleNamespace]:
     """Build a SidebarMixin with the state the pane helpers read, and the
     widget-touching collaborators stubbed out. Returns ``(host, mocks)``
@@ -72,7 +71,6 @@ def _make_sidebar_host(
     host._current_page = "library"
     host._sidebar_default = True
     host._sidebar_per_page = {"library": sidebar_visible}
-    host._lyrics_sidebar_open = lyrics_open
     host._active_pane = active_pane
 
     # Stub the widget-touching collaborators so the state machine can be
@@ -95,16 +93,12 @@ def _make_sidebar_host(
 
 
 class TestVisiblePanes:
-    def test_all_three_visible(self):
-        host, _ = _make_sidebar_host(sidebar_visible=True, lyrics_open=True)
-        assert host._visible_panes() == [PANE_PLAYLISTS, PANE_CONTENT, PANE_LYRICS]
-
     def test_content_only(self):
-        host, _ = _make_sidebar_host(sidebar_visible=False, lyrics_open=False)
+        host, _ = _make_sidebar_host(sidebar_visible=False)
         assert host._visible_panes() == [PANE_CONTENT]
 
     def test_sidebar_and_content(self):
-        host, _ = _make_sidebar_host(sidebar_visible=True, lyrics_open=False)
+        host, _ = _make_sidebar_host(sidebar_visible=True)
         assert host._visible_panes() == [PANE_PLAYLISTS, PANE_CONTENT]
 
 
@@ -114,12 +108,6 @@ class TestFocusPaneLeft:
         host._focus_pane_left()
         assert host._active_pane == PANE_PLAYLISTS
         mocks.list_view.focus.assert_called_once()
-
-    def test_from_lyrics_steps_to_content(self):
-        host, mocks = _make_sidebar_host(active_pane=PANE_LYRICS, lyrics_open=True)
-        host._focus_pane_left()
-        assert host._active_pane == PANE_CONTENT
-        mocks.focus_content.assert_called_once()
 
     def test_auto_shows_hidden_sidebar(self):
         host, mocks = _make_sidebar_host(active_pane=PANE_CONTENT, sidebar_visible=False)
@@ -136,58 +124,25 @@ class TestFocusPaneRight:
         host._focus_pane_right()
         assert host._active_pane == PANE_CONTENT
 
-    def test_from_content_enters_lyrics_when_open(self):
-        host, _ = _make_sidebar_host(active_pane=PANE_CONTENT, lyrics_open=True)
-        host._focus_pane_right()
-        assert host._active_pane == PANE_LYRICS
-
-    def test_from_content_stays_when_lyrics_closed(self):
-        host, _ = _make_sidebar_host(active_pane=PANE_CONTENT, lyrics_open=False)
+    def test_from_content_stays(self):
+        # Content is the rightmost reachable pane now that lyrics are a popup.
+        host, _ = _make_sidebar_host(active_pane=PANE_CONTENT)
         host._focus_pane_right()
         assert host._active_pane == PANE_CONTENT
 
-    def test_from_lyrics_stays(self):
-        host, _ = _make_sidebar_host(active_pane=PANE_LYRICS, lyrics_open=True)
-        host._focus_pane_right()
-        assert host._active_pane == PANE_LYRICS
-
 
 class TestCyclePane:
-    def test_cycle_content_to_lyrics_to_playlists_and_back(self):
-        host, _ = _make_sidebar_host(
-            active_pane=PANE_CONTENT, sidebar_visible=True, lyrics_open=True
-        )
-        # Order is [playlists, content, lyrics]; cycle advances rightward.
-        host._cycle_pane()
-        assert host._active_pane == PANE_LYRICS
+    def test_cycle_content_to_playlists_and_back(self):
+        host, _ = _make_sidebar_host(active_pane=PANE_CONTENT, sidebar_visible=True)
+        # Order is [playlists, content]; cycle advances rightward.
         host._cycle_pane()
         assert host._active_pane == PANE_PLAYLISTS
         host._cycle_pane()
         assert host._active_pane == PANE_CONTENT
 
     def test_cycle_with_only_content_is_noop(self):
-        host, _ = _make_sidebar_host(
-            active_pane=PANE_CONTENT, sidebar_visible=False, lyrics_open=False
-        )
+        host, _ = _make_sidebar_host(active_pane=PANE_CONTENT, sidebar_visible=False)
         host._cycle_pane()
-        assert host._active_pane == PANE_CONTENT
-
-    def test_cycle_skips_hidden_lyrics(self):
-        host, _ = _make_sidebar_host(
-            active_pane=PANE_CONTENT, sidebar_visible=True, lyrics_open=False
-        )
-        # Only [playlists, content] are visible.
-        host._cycle_pane()
-        assert host._active_pane == PANE_PLAYLISTS
-        host._cycle_pane()
-        assert host._active_pane == PANE_CONTENT
-
-
-class TestLyricsFocusGuard:
-    def test_focus_lyrics_when_closed_is_noop(self):
-        host, _ = _make_sidebar_host(active_pane=PANE_CONTENT, lyrics_open=False)
-        host._focus_pane(PANE_LYRICS)
-        # Lyrics pane is hidden — focus must not move there.
         assert host._active_pane == PANE_CONTENT
 
 
@@ -242,21 +197,17 @@ def _make_key_host(active_pane: str) -> tuple[KeyHandlingMixin, SimpleNamespace]
     # stub it to the pane under test.
     host._current_pane = MagicMock(return_value=active_pane)
     sidebar = MagicMock()  # PlaylistSidebar stand-in
-    lyrics = MagicMock()
-    lyrics.handle_action = AsyncMock()
     page = MagicMock()
     page.handle_action = AsyncMock()
 
     def _query_one(selector, *args, **kwargs):
         if "#playlist-sidebar" in selector:
             return sidebar
-        if "#lyrics-sidebar" in selector:
-            return lyrics
         raise Exception(f"unexpected query: {selector}")
 
     host.query_one = MagicMock(side_effect=_query_one)
     host._get_current_page = MagicMock(return_value=page)
-    return host, SimpleNamespace(sidebar=sidebar, lyrics=lyrics, page=page)
+    return host, SimpleNamespace(sidebar=sidebar, page=page)
 
 
 class TestRouteNavigationAction:
@@ -279,19 +230,6 @@ class TestRouteNavigationAction:
         await host._route_navigation_action(Action.SORT_TITLE, 1)
         mocks.sidebar.handle_sidebar_action.assert_not_called()
         mocks.page.handle_action.assert_called_once_with(Action.SORT_TITLE, 1)
-
-    async def test_lyrics_pane_receives_scroll(self):
-        host, mocks = _make_key_host("lyrics")
-        await host._route_navigation_action(Action.MOVE_DOWN, 2)
-        mocks.lyrics.handle_action.assert_awaited_once_with(Action.MOVE_DOWN, 2)
-        mocks.page.handle_action.assert_not_called()
-
-    async def test_lyrics_pane_select_falls_through(self):
-        """The lyrics pane has no select — SELECT reaches the page."""
-        host, mocks = _make_key_host("lyrics")
-        await host._route_navigation_action(Action.SELECT, 1)
-        mocks.lyrics.handle_action.assert_not_called()
-        mocks.page.handle_action.assert_called_once_with(Action.SELECT, 1)
 
     async def test_content_pane_routes_to_page(self):
         host, mocks = _make_key_host("content")
@@ -367,10 +305,6 @@ class TestCurrentPane:
         widget = _node("ps-playlists-list", _node("playlist-sidebar"))
         assert self._host(widget)._current_pane() == PANE_PLAYLISTS
 
-    def test_focus_under_lyrics_sidebar(self):
-        widget = _node("ls-scroll", _node("lyrics-sidebar"))
-        assert self._host(widget)._current_pane() == PANE_LYRICS
-
     def test_focus_under_main_content(self):
         widget = _node("library-tracks", _node("main-content"))
         assert self._host(widget)._current_pane() == PANE_CONTENT
@@ -387,8 +321,8 @@ class TestCurrentPane:
         assert host._current_pane() == PANE_CONTENT
 
     def test_no_focus_falls_back_to_active_pane(self):
-        host = self._host(None, active_pane=PANE_LYRICS)
-        assert host._current_pane() == PANE_LYRICS
+        host = self._host(None, active_pane=PANE_PLAYLISTS)
+        assert host._current_pane() == PANE_PLAYLISTS
 
     def test_missing_focused_attr_falls_back_to_active_pane(self):
         """Defensive: if ``self.focused`` can't be read, use the cached hint."""

@@ -70,7 +70,6 @@ def _build_session_host():
     h.query_one = MagicMock()
     h._sidebar_per_page = {}
     h._sidebar_default = True
-    h._lyrics_sidebar_open = False
     h._active_library_playlist_id = None
     h._pending_resume_video_id = None
     h._pending_resume_position = 0.0

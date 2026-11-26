@@ -55,7 +55,6 @@ from ytm_player.services.ytmusic import YTMusicService
 from ytm_player.ui.header_bar import HeaderBar
 from ytm_player.ui.playback_bar import PlaybackBar
 from ytm_player.ui.selection_info_bar import SelectionInfoBar
-from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar
 from ytm_player.ui.sidebars.playlist_sidebar import PlaylistSidebar
 from ytm_player.ui.theme import DEFAULT_LYRIC_CURRENT, ThemeColors, get_theme
 
@@ -139,15 +138,6 @@ class YTMPlayerApp(
     ToastRack {
         dock: top;
         align-horizontal: right;
-    }
-
-    /* When the lyrics sidebar is open, shift the toast rack left
-       so notifications don't cover the lyrics. The lyrics sidebar
-       is 40 cells wide; +1 for its left border. Use offset (post-
-       layout) since Textual's own ToastRack DEFAULT_CSS sets margins
-       that would override a margin rule. */
-    Screen.lyrics-open ToastRack {
-        offset: -41 0;
     }
 
     Toast {
@@ -326,7 +316,9 @@ class YTMPlayerApp(
         # Default True for all pages -- user can toggle off per-view.
         self._sidebar_default: bool = True
         self._sidebar_per_page: dict[str, bool] = {}
-        self._lyrics_sidebar_open: bool = False
+        # Transliteration preference for synced lyrics (popup toggle), seeded
+        # from config and persisted across sessions.
+        self._transliteration_enabled: bool = self.settings.lyrics.transliteration
 
         # Active pane for keyboard focus traversal (Ctrl+w h/l/w). One of
         # "content" (default), "playlists", or "lyrics". Drives which widget
@@ -604,7 +596,6 @@ class YTMPlayerApp(
         with Horizontal(id="app-body"):
             yield PlaylistSidebar(id="playlist-sidebar")
             yield Container(id="main-content")
-            yield LyricsSidebar(id="lyrics-sidebar", classes="hidden")
 
     # ── Lifecycle ────────────────────────────────────────────────────
 

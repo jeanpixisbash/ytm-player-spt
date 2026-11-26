@@ -209,7 +209,7 @@ class TestIsolateBidiCallSites:
     REQUIRED_SITES = {
         "src/ytm_player/ui/widgets/track_table.py": "isolate_bidi",
         "src/ytm_player/ui/playback_bar.py": "isolate_bidi",
-        "src/ytm_player/ui/sidebars/lyrics_sidebar.py": "isolate_bidi",
+        "src/ytm_player/ui/lyrics_view.py": "isolate_bidi",
     }
 
     def test_render_sites_call_isolate_bidi(self):

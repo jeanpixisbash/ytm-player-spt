@@ -9,7 +9,6 @@ from textual.events import Key
 from ytm_player.app._base import YTMHostBase
 from ytm_player.config import Action, MatchResult
 from ytm_player.ui.playback_bar import PlaybackBar
-from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar
 from ytm_player.ui.sidebars.playlist_sidebar import PlaylistSidebar
 
 logger = logging.getLogger(__name__)
@@ -28,19 +27,6 @@ _SIDEBAR_PANE_ACTIONS = frozenset(
         Action.GO_BOTTOM,
         Action.SELECT,
         Action.FILTER,
-    }
-)
-
-# Actions the lyrics pane can handle when it holds keyboard focus
-# (see LyricsSidebar.handle_action — scroll only, no select/filter).
-_LYRICS_PANE_ACTIONS = frozenset(
-    {
-        Action.MOVE_DOWN,
-        Action.MOVE_UP,
-        Action.PAGE_DOWN,
-        Action.PAGE_UP,
-        Action.GO_TOP,
-        Action.GO_BOTTOM,
     }
 )
 
@@ -257,15 +243,8 @@ class KeyHandlingMixin(YTMHostBase):
                 await self.navigate_to("search")
             case Action.QUEUE:
                 await self.navigate_to("queue")
-            case Action.LYRICS:
-                self._toggle_lyrics_sidebar()
             case Action.TOGGLE_SIDEBAR:
                 self._toggle_playlist_sidebar()
-            case Action.TOGGLE_TRANSLITERATION:
-                try:
-                    self.query_one("#lyrics-sidebar", LyricsSidebar).toggle_transliteration()
-                except Exception:
-                    pass
             case Action.TOGGLE_ALBUM_ART:
                 self._toggle_album_art()
             case Action.BROWSE:
@@ -382,9 +361,9 @@ class KeyHandlingMixin(YTMHostBase):
         actions drives that sidebar's widget; everything else (and the
         default ``content`` pane) falls through to the current page's
         ``handle_action``. This is what makes ``j``/``k``/``Enter``/``/``
-        actually operate the Playlists or lyrics pane after ``Ctrl+w``
-        focuses it — a bare ``.focus()`` is not enough because ``on_key``
-        intercepts every keystroke before Textual's focus chain runs.
+        operate the focused pane once ``Ctrl+w`` lands focus on it — a bare
+        ``.focus()`` is not enough because ``on_key`` intercepts every
+        keystroke before Textual's focus chain runs.
 
         The active pane is derived from the *actually-focused* widget
         (``_current_pane()``) rather than a cached field, so routing stays
@@ -399,14 +378,6 @@ class KeyHandlingMixin(YTMHostBase):
                 sidebar = None
             if sidebar is not None:
                 sidebar.handle_sidebar_action(action, count)
-                return
-        elif pane == "lyrics" and action in _LYRICS_PANE_ACTIONS:
-            try:
-                lyrics = self.query_one("#lyrics-sidebar", LyricsSidebar)
-            except Exception:
-                lyrics = None
-            if lyrics is not None:
-                await lyrics.handle_action(action, count)
                 return
 
         page = self._get_current_page()

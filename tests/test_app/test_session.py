@@ -42,7 +42,6 @@ def _fresh_session_host():
     h.query_one = MagicMock()
     h._sidebar_per_page = {}
     h._sidebar_default = True
-    h._lyrics_sidebar_open = False
     h._active_library_playlist_id = None
     h._pending_resume_video_id = None
     h._pending_resume_position = 0.0
@@ -178,9 +177,8 @@ def _save_session_host(tmp_path):
     h.queue.repeat_mode = RepeatMode.OFF
     h.queue.shuffle_enabled = False
     h.theme = "ytm-dark"
-    # _get_transliteration_state reads from the lyrics sidebar via query_one;
-    # _fresh_session_host already returns MagicMocks, which truthy-evaluate.
-    # Override to a stable False so output is deterministic.
+    # Override the transliteration state to a stable False so output is
+    # deterministic.
     h._get_transliteration_state = lambda: False
     return h
 
@@ -425,7 +423,6 @@ def _sequence_host(tmp_path, monkeypatch, *, resume_on_launch: bool):
     h.query_one = MagicMock(side_effect=Exception("no widget in test"))
     h._sidebar_per_page = {}
     h._sidebar_default = True
-    h._lyrics_sidebar_open = False
     h._active_library_playlist_id = None
     h._pending_resume_video_id = None
     h._pending_resume_position = 0.0

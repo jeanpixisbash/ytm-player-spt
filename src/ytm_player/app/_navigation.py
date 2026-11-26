@@ -237,9 +237,6 @@ class NavigationMixin(YTMHostBase):
         sidebar_visible = self._sidebar_per_page.get(page_name, self._sidebar_default)
         self._apply_playlist_sidebar(sidebar_visible)
 
-        # Apply global lyrics sidebar visibility.
-        self._apply_lyrics_sidebar(self._lyrics_sidebar_open)
-
         logger.debug("Navigated to page: %s", page_name)
 
     def _purge_playlist_nav_state(self, dead_ids: set[str]) -> None:

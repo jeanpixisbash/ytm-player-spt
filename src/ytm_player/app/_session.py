@@ -8,7 +8,6 @@ import logging
 from ytm_player.app._base import YTMHostBase
 from ytm_player.services.queue import RepeatMode
 from ytm_player.ui.playback_bar import PlaybackBar
-from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar
 
 logger = logging.getLogger(__name__)
 
@@ -120,8 +119,6 @@ class SessionMixin(YTMHostBase):
         saved_sidebar = state.get("sidebar_per_page")
         if saved_sidebar and isinstance(saved_sidebar, dict):
             self._sidebar_per_page = saved_sidebar
-        # Always start with lyrics sidebar closed regardless of previous session.
-        self._lyrics_sidebar_open = False
 
         # Restore first-run hint flag — defaults False so legacy session.json
         # files (or fresh installs) trigger the toast on first launch.
@@ -130,12 +127,7 @@ class SessionMixin(YTMHostBase):
 
         # Restore transliteration toggle state (session overrides config).
         if "transliteration_enabled" in state:
-            try:
-                self.query_one("#lyrics-sidebar", LyricsSidebar)._transliteration_enabled = state[
-                    "transliteration_enabled"
-                ]
-            except Exception:
-                pass
+            self._transliteration_enabled = bool(state["transliteration_enabled"])
 
         # Restore last-playing track + position if user has resume enabled.
         # The track is shown paused; the first play_track call for this
@@ -271,8 +263,5 @@ class SessionMixin(YTMHostBase):
                 logger.exception("Failed to surface save-failure notify")
 
     def _get_transliteration_state(self) -> bool:
-        """Read transliteration toggle from the lyrics sidebar."""
-        try:
-            return self.query_one("#lyrics-sidebar", LyricsSidebar)._transliteration_enabled
-        except Exception:
-            return False
+        """Read the persisted transliteration toggle state."""
+        return bool(getattr(self, "_transliteration_enabled", False))

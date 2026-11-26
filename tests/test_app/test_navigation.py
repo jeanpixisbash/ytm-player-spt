@@ -45,7 +45,6 @@ def _fresh_nav_host() -> NavigationMixin:
     nav._active_library_playlist_id = None
     nav._sidebar_per_page = {}
     nav._sidebar_default = True
-    nav._lyrics_sidebar_open = False
     nav._nav_idle = asyncio.Event()
     nav._nav_idle.set()
     nav._nav_pending = None
@@ -67,7 +66,6 @@ def _fresh_nav_host() -> NavigationMixin:
     nav.query_one = MagicMock(side_effect=_query_one)
     nav._create_page = MagicMock(side_effect=lambda name, **kw: MagicMock(_name=name, _kw=kw))
     nav._apply_playlist_sidebar = MagicMock()
-    nav._apply_lyrics_sidebar = MagicMock()
     return nav
 
 

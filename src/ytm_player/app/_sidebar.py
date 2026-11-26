@@ -9,17 +9,15 @@ from ytm_player.app._ownership import Policy, owns_request, playback_request
 from ytm_player.ui.header_bar import HeaderBar
 from ytm_player.ui.popups.actions import ActionsPopup
 from ytm_player.ui.popups.lyrics_popup import LyricsPopup
-from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar
 from ytm_player.ui.sidebars.playlist_sidebar import LibraryPanel, PlaylistSidebar
 from ytm_player.utils.formatting import strip_vl_prefix
 
 logger = logging.getLogger(__name__)
 
 # Pane identifiers for keyboard focus traversal (Ctrl+w h / l / w).
-# Layout left-to-right: [playlists | content | lyrics].
+# Layout left-to-right: [playlists | content].
 PANE_PLAYLISTS = "playlists"
 PANE_CONTENT = "content"
-PANE_LYRICS = "lyrics"
 
 
 class SidebarMixin(YTMHostBase):
@@ -34,11 +32,6 @@ class SidebarMixin(YTMHostBase):
         new_state = not current
         self._sidebar_per_page[page] = new_state
         self._apply_playlist_sidebar(new_state)
-
-    def _toggle_lyrics_sidebar(self) -> None:
-        """Toggle the lyrics sidebar globally."""
-        self._lyrics_sidebar_open = not self._lyrics_sidebar_open
-        self._apply_lyrics_sidebar(self._lyrics_sidebar_open)
 
     def _apply_playlist_sidebar(self, visible: bool) -> None:
         """Set playlist sidebar visibility and update header bar state."""
@@ -67,39 +60,6 @@ class SidebarMixin(YTMHostBase):
             self._active_pane = PANE_CONTENT
             self._focus_content_widget()
 
-    def _apply_lyrics_sidebar(self, visible: bool) -> None:
-        """Set lyrics sidebar visibility and update header bar state."""
-        # Capture focus-in-pane before hiding (see _apply_playlist_sidebar).
-        focus_was_in_pane = not visible and self._current_pane() == PANE_LYRICS
-        try:
-            ls = self.query_one("#lyrics-sidebar", LyricsSidebar)
-            if visible:
-                ls.remove_class("hidden")
-                ls.activate()
-            else:
-                ls.add_class("hidden")
-        except Exception:
-            logger.debug("Failed to apply lyrics sidebar visibility", exc_info=True)
-        # Toggle the screen-level "lyrics-open" class so app CSS rules
-        # (e.g. ToastRack offset) can react to lyrics being visible.
-        try:
-            screen = self.screen
-            if visible:
-                screen.add_class("lyrics-open")
-            else:
-                screen.remove_class("lyrics-open")
-        except Exception:
-            logger.debug("Failed to toggle lyrics-open class on screen", exc_info=True)
-        try:
-            header = self.query_one("#app-header", HeaderBar)
-            header.set_lyrics_state(visible)
-        except Exception:
-            pass
-        # If the lyrics pane was hidden while focused, fall back to content.
-        if focus_was_in_pane:
-            self._active_pane = PANE_CONTENT
-            self._focus_content_widget()
-
     def _toggle_album_art(self) -> None:
         """Toggle album art visibility in the playback bar."""
         try:
@@ -115,8 +75,8 @@ class SidebarMixin(YTMHostBase):
     # The app intercepts every keystroke in ``on_key`` and prevents the
     # default binding resolution, so Textual's native Tab focus chain never
     # reaches the persistent sidebars. These helpers give the keyboard an
-    # explicit, vim-window-style way to move focus between the three panes
-    # — Playlists sidebar, main content, and lyrics sidebar — and set
+    # explicit, vim-window-style way to move focus between the two panes
+    # — Playlists sidebar and main content — and set
     # ``_active_pane`` so movement/select/filter keys route to the focused
     # pane (see ``KeyHandlingMixin._route_navigation_action``).
 
@@ -138,8 +98,6 @@ class SidebarMixin(YTMHostBase):
         if self._is_playlist_sidebar_visible():
             panes.append(PANE_PLAYLISTS)
         panes.append(PANE_CONTENT)
-        if self._lyrics_sidebar_open:
-            panes.append(PANE_LYRICS)
         return panes
 
     def _focus_content_widget(self) -> None:
@@ -175,7 +133,7 @@ class SidebarMixin(YTMHostBase):
         focus moved — ``Tab``/``Shift+Tab`` (Textual's native chain), the
         ``Ctrl+w`` helpers, or a mouse click. Walks the focused widget's
         parent chain looking for a known pane container (``#playlist-sidebar``
-        / ``#lyrics-sidebar`` / ``#main-content``). Falls back to the cached
+        / ``#main-content``). Falls back to the cached
         ``_active_pane`` hint (which itself defaults to content) when nothing
         is focused or focus can't be resolved.
         """
@@ -190,8 +148,6 @@ class SidebarMixin(YTMHostBase):
             node_id = getattr(node, "id", None)
             if node_id == "playlist-sidebar":
                 return PANE_PLAYLISTS
-            if node_id == "lyrics-sidebar":
-                return PANE_LYRICS
             if node_id == "main-content":
                 return PANE_CONTENT
             node = getattr(node, "parent", None)
@@ -213,35 +169,19 @@ class SidebarMixin(YTMHostBase):
                 list_view.focus()
             except Exception:
                 logger.debug("Failed to focus playlist sidebar pane", exc_info=True)
-        elif pane == PANE_LYRICS:
-            # Lyrics are only focusable when the pane is visible.
-            if not self._lyrics_sidebar_open:
-                return
-            self._active_pane = PANE_LYRICS
-            try:
-                self.query_one("#ls-scroll").focus()
-            except Exception:
-                logger.debug("Failed to focus lyrics pane", exc_info=True)
         else:
             self._active_pane = PANE_CONTENT
             self._focus_content_widget()
 
     def _focus_pane_left(self) -> None:
-        """Ctrl+w h — move focus left. Reaches the Playlists sidebar from the
-        content pane (auto-showing it), and steps lyrics → content."""
-        if self._current_pane() == PANE_LYRICS:
-            self._focus_pane(PANE_CONTENT)
-        else:
-            self._focus_pane(PANE_PLAYLISTS)
+        """Ctrl+w h — move focus left to the Playlists sidebar (auto-showing it)."""
+        self._focus_pane(PANE_PLAYLISTS)
 
     def _focus_pane_right(self) -> None:
-        """Ctrl+w l — move focus right: playlists → content → lyrics. Lyrics
-        is only entered when the lyrics pane is visible."""
+        """Ctrl+w l — move focus right: playlists → content."""
         current = self._current_pane()
         if current == PANE_PLAYLISTS:
             self._focus_pane(PANE_CONTENT)
-        elif current == PANE_CONTENT and self._lyrics_sidebar_open:
-            self._focus_pane(PANE_LYRICS)
         # Already at the rightmost reachable pane — stay put.
 
     def _cycle_pane(self) -> None:
@@ -258,9 +198,6 @@ class SidebarMixin(YTMHostBase):
         self, message: HeaderBar.TogglePlaylistSidebar
     ) -> None:
         self._toggle_playlist_sidebar()
-
-    def on_header_bar_toggle_lyrics_sidebar(self, message: HeaderBar.ToggleLyricsSidebar) -> None:
-        self._toggle_lyrics_sidebar()
 
     def on_header_bar_show_lyrics(self, message: HeaderBar.ShowLyrics) -> None:
         """Open the centred lyrics popup (the Lyrics button's new action)."""

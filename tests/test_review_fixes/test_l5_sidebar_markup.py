@@ -20,8 +20,8 @@ from textual.widgets import ListItem, Static
 from textual.widgets._toast import Toast
 
 from ytm_player.config.settings import Settings
+from ytm_player.ui.lyrics_view import LyricsView, _LyricLine
 from ytm_player.ui.sidebars import playlist_sidebar
-from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar, _LyricLine
 from ytm_player.ui.sidebars.playlist_sidebar import LibraryPanel, PlaylistSidebar
 from ytm_player.utils.transliteration import transliterate_line
 
@@ -124,7 +124,7 @@ async def test_copy_link_fallback_toast_shows_the_link_literally(monkeypatch) ->
         ]
 
 
-# ── Lyrics sidebar ───────────────────────────────────────────────────
+# ── Lyrics view ──────────────────────────────────────────────────────
 
 
 class _FakePlayer:
@@ -139,7 +139,7 @@ class _FakePlayer:
 
 
 def _lyrics_host(track: dict, lyrics: dict, *, transliterate: bool = False) -> _Host:
-    app = _Host(lambda: LyricsSidebar(id="lyrics"))
+    app = _Host(lambda: LyricsView(id="lyrics"))
     app.settings.lyrics.transliteration = transliterate
     app.player = _FakePlayer(track)  # type: ignore[attr-defined]
     app.ytmusic = SimpleNamespace(get_lyrics=AsyncMock(return_value=lyrics))  # type: ignore[attr-defined]
@@ -152,8 +152,8 @@ def _synced(*lines: str) -> dict:
     return {"lyrics": entries, "hasTimestamps": True}
 
 
-async def _load(app: _Host, pilot) -> LyricsSidebar:
-    sidebar = app.query_one(LyricsSidebar)
+async def _load(app: _Host, pilot) -> LyricsView:
+    sidebar = app.query_one(LyricsView)
     sidebar.activate()
     await asyncio.wait_for(app.workers.wait_for_complete(), 5)
     await pilot.pause()
@@ -170,7 +170,7 @@ async def test_synced_lyric_lines_and_header_show_as_typed() -> None:
 
         lines = [_shown(line).plain for line in sidebar.query(_LyricLine)]
         assert lines == ["[Chorus]", "oh [/] no", "la la [x2]"]
-        assert _shown(sidebar.query_one("#ls-title", Static)).plain == f"{LIVE} — [/x] Band"
+        assert _shown(sidebar.query_one("#lv-title", Static)).plain == f"{LIVE} — [/x] Band"
 
 
 async def test_plain_lyric_lines_and_their_transliteration_show_as_typed() -> None:

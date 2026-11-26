@@ -63,7 +63,6 @@ class Action(str, Enum):
     BROWSE = "browse"
     LIKED_SONGS = "liked_songs"
     RECENTLY_PLAYED = "recently_played"
-    LYRICS = "lyrics"
     CURRENT_CONTEXT = "current_context"
     JUMP_TO_CURRENT = "jump_to_current"
     QUEUE = "queue"
@@ -71,7 +70,6 @@ class Action(str, Enum):
 
     # Sidebars
     TOGGLE_SIDEBAR = "toggle_sidebar"
-    TOGGLE_TRANSLITERATION = "toggle_transliteration"
     TOGGLE_ALBUM_ART = "toggle_album_art"
 
     # Actions
@@ -145,14 +143,12 @@ DEFAULT_BINDINGS: dict[str, list[str]] = {
     "browse": ["g b"],
     "liked_songs": ["g y"],
     "recently_played": ["g r"],
-    "lyrics": ["g L"],
     "current_context": ["g space"],
     "jump_to_current": ["g c"],
     "queue": ["z"],
     "help": ["?", "C-h"],
     # Sidebars
     "toggle_sidebar": ["C-e"],
-    "toggle_transliteration": ["T"],
     "toggle_album_art": ["C-a"],
     # Actions
     "delete_item": ["delete", "d d"],
