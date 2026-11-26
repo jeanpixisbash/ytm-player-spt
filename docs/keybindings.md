@@ -14,7 +14,7 @@
 | `>` / `<` | Seek forward / back by `[playback] seek_step` seconds |
 | `^` | Seek to the start of the track |
 | `j` / `k` | Move down/up (also `down` / `up`; `Ctrl+n` also moves down) |
-| `Ctrl+f` / `Ctrl+b` | Scroll down / up one line, or 10 lines in the lyrics sidebar (also `page_down` / `page_up`) |
+| `Ctrl+f` / `Ctrl+b` | Scroll down / up one line (also `page_down` / `page_up`) |
 | `g g` / `G` | Go to the top / bottom of the list (also `home` / `end`) |
 | `enter` | Select / play |
 | `g l` | Go to Library |
@@ -25,13 +25,12 @@
 | `z` | Go to Queue |
 | `g space` | Go to the album of the playing track |
 | `g c` | Move the cursor to the playing track in the current list |
-| `g L` | Toggle lyrics sidebar |
 | `Ctrl+e` | Toggle playlist sidebar |
 | `Ctrl+a` | Toggle album art in playback bar |
 | `Ctrl+p` | Change theme |
 | `?` / `Ctrl+h` | Help (full keybinding reference inside the app). `Ctrl+h` needs a terminal that sends extended key input; elsewhere it arrives as `backspace` (Go back) |
 | `Ctrl+w h` | Focus the Playlists sidebar (auto-shows it if hidden) |
-| `Ctrl+w l` | Focus the main content, then the lyrics sidebar if it's open |
+| `Ctrl+w l` | Focus the main content (vim window: right) |
 | `Ctrl+w w` | Cycle focus through the visible panes |
 | `tab` / `Shift+tab` | Focus next / previous section — track table, result panel, Browse tab label, or any visible sidebar (then `j`/`k` move within it, `enter` activates). On Browse, `tab` highlights a tab label and `enter` opens it. |
 | `J` / `K` | Queue: move the selected track down / up in queue order (count-aware, e.g. `15 J` moves down 15). Clears an active sort so the move is visible; a filter stays, and hidden rows still count as positions |
@@ -47,13 +46,25 @@
 | `/` | Filter current list |
 | `Ctrl+r` | Cycle repeat mode (off → all → one) |
 | `Ctrl+s` | Toggle shuffle |
-| `T` | Toggle lyrics transliteration (ASCII) |
 | `s t` / `s a` / `s A` / `s d` | Sort by Title / Artist / Album / Duration |
 | `s r` | Reverse current sort |
 | `backspace` | Go back |
 | `Shift+backspace` | Go forward (after a back) |
 | `c` | Pick chart region (Browse → Charts only) |
 | `q` / `Ctrl+q` | Quit |
+
+## Lyrics popup
+
+Open it by clicking the "♫ Lyrics" button in the header. It is a centred
+modal over the current screen and closes with `escape` or `q`.
+
+| Key | Effect |
+|-----|--------|
+| `escape` / `q` | Close the popup |
+| `up` / `down` | Scroll one line |
+| `page_up` / `page_down` | Scroll a page |
+| `home` / `end` | Jump to the top / bottom |
+| `t` | Toggle ASCII transliteration of the lyrics |
 
 ## Mouse
 
@@ -90,4 +101,4 @@ Modifiers are written `C-` (Ctrl), `S-` (Shift) and `M-` (Alt).
 
 Multi-key sequences use space separation (e.g. `["g s"]` for "press g then s").
 
-The in-app help (`?`) lists most actions with readable labels (`Like Toggle` for `like_toggle`); `keymap.toml` needs the snake_case name. `quit`, `toggle_sidebar`, `toggle_album_art` and `toggle_transliteration` are not listed there.
+The in-app help (`?`) lists most actions with readable labels (`Like Toggle` for `like_toggle`); `keymap.toml` needs the snake_case name. `quit`, `toggle_sidebar` and `toggle_album_art` are not listed there.

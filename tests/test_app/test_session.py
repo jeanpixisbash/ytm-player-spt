@@ -107,6 +107,45 @@ class TestRestoreSessionResilience:
         h.player.set_volume.assert_awaited_once_with(100)
 
 
+class TestTransliterationPersistence:
+    """The transliteration preference lives on the app (``_transliteration_enabled``)
+    now that the lyrics sidebar is gone, and must round-trip through session.json."""
+
+    async def test_restore_seeds_the_app_attribute(self, tmp_path, monkeypatch):
+        h = _fresh_session_host()
+        h._transliteration_enabled = False  # seeded from config at startup
+        good = tmp_path / "session.json"
+        good.write_text(
+            '{"schema_version": 1, "volume": 80, "transliteration_enabled": true}',
+            encoding="utf-8",
+        )
+        monkeypatch.setattr("ytm_player.config.paths.SESSION_STATE_FILE", good, raising=False)
+        await h._restore_session_state()
+        assert h._transliteration_enabled is True
+        assert h._get_transliteration_state() is True
+
+    async def test_absent_key_keeps_the_config_seed(self, tmp_path, monkeypatch):
+        h = _fresh_session_host()
+        h._transliteration_enabled = True  # enabled in config.toml
+        good = tmp_path / "session.json"
+        good.write_text('{"schema_version": 1, "volume": 80}', encoding="utf-8")
+        monkeypatch.setattr("ytm_player.config.paths.SESSION_STATE_FILE", good, raising=False)
+        await h._restore_session_state()
+        assert h._transliteration_enabled is True
+
+    def test_save_writes_the_app_attribute(self, tmp_path, monkeypatch):
+        h = _save_session_host(tmp_path)
+        h._transliteration_enabled = True
+        del h._get_transliteration_state  # reveal the real method
+        target = tmp_path / "session.json"
+        monkeypatch.setattr("ytm_player.config.paths.SESSION_STATE_FILE", target, raising=False)
+        h._save_session_state()
+        assert _saved(target)["transliteration_enabled"] is True
+
+    def test_get_state_defaults_false_when_unset(self):
+        assert SessionMixin()._get_transliteration_state() is False
+
+
 class TestSchemaVersion:
     async def test_mismatched_schema_version_discards_state(self, tmp_path, monkeypatch):
         """A session.json with a different schema_version is discarded."""

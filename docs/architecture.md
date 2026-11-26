@@ -46,16 +46,16 @@ src/ytm_player/
 │   ├── update_check.py #   PyPI new-version check
 │   └── spotify_import.py  # Spotify playlist import
 ├── ui/
-│   ├── header_bar.py   # Top bar with sidebar toggle buttons
+│   ├── header_bar.py   # Top bar with the Lyrics button and sidebar toggles
 │   ├── playback_bar.py # Persistent bottom bar (track info, progress, controls, heart)
 │   ├── selection_info_bar.py  # Full name of the focused item, above the playback bar
 │   ├── track_filter.py # Shared filter wiring for track-list pages
 │   ├── theme.py        # Textual theme integration + app-specific color overrides
-│   ├── sidebars/       # Persistent playlist sidebar (left) and lyrics sidebar (right)
+│   ├── sidebars/       # Persistent playlist sidebar (left)
 │   ├── pages/          # Library, Search, Browse, Context, Queue, Liked Songs, Recently Played, Help
 │                       #   Queue/Liked/Recent share the project's TrackTable widget
 │                       #   (right-click context menu, filter, sort, play indicator)
-│   ├── popups/         # Actions menu, playlist picker, Spotify import, country picker (charts region — 68 entries with Global default)
+│   ├── popups/         # Actions menu, playlist picker, Spotify import, country picker (charts region — 68 entries with Global default), centred lyrics popup
 │   └── widgets/        # TrackTable, PlaybackProgress, AlbumArt
 └── utils/              # Terminal detection, formatting, BiDi text, transliteration, diagnostics (report, doctor), logging, 3.10 compat
 ```

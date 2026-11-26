@@ -75,8 +75,8 @@ class KeyHandlingMixin(YTMHostBase):
         if isinstance(focused, (Input, TextArea)):
             return
 
-        # Skip a bare modifier press: in the buffer it ended "g" before the
-        # Shift+L of "g L" arrived, so no sequence with a capital matched.
+        # Skip a bare modifier press: in the buffer it ended "s" before the
+        # Shift+A of "s A" arrived, so no sequence with a capital matched.
         if event.key in _MODIFIER_ONLY_KEYS:
             return
 

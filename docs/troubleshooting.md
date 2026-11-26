@@ -33,8 +33,9 @@ address family recorded in the stream URL.
 
 ## Lyrics disappeared after an update
 
-Press `g L` to open the lyrics sidebar if it is hidden. If lyrics disappeared
-across multiple tracks, upgrade ytm-player to 2.3.0 or newer and restart it.
+Open the lyrics popup from the "♫ Lyrics" button in the header. If lyrics
+disappeared across multiple tracks, upgrade ytm-player to 2.3.0 or newer and
+restart it.
 The release requires ytmusicapi 1.12.1 or newer. Version 1.12.0 could
 fail to read YouTube Music responses that included the Comments tab.
 For an individual track, lyrics availability still depends on YouTube Music

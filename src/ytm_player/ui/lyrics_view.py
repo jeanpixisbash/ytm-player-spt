@@ -167,7 +167,7 @@ class LyricsView(Widget):
         self._ensure_player_events()
 
     def on_unmount(self) -> None:
-        self._unregister_player_events()
+        self.deactivate()
 
     # ── Public API ────────────────────────────────────────────────────
 
@@ -177,7 +177,7 @@ class LyricsView(Widget):
         self._load_for_current_track()
 
     def deactivate(self) -> None:
-        """Release player events (called when the host hides/unmounts)."""
+        """Release player events (called when the popup unmounts)."""
         self._unregister_player_events()
 
     # ── Player event integration ─────────────────────────────────────

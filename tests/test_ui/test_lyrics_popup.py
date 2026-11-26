@@ -58,13 +58,19 @@ async def test_popup_q_closes(pilot):
     assert not isinstance(pilot.app.screen, LyricsPopup)
 
 
-async def test_popup_transliterate_key_does_not_crash(pilot):
+async def test_popup_transliterate_key_toggles_and_persists(pilot):
     pilot.app.push_screen(LyricsPopup())
     await pilot.pause()
+    view = pilot.app.screen.query_one("#lyrics-view", LyricsView)
+    before = pilot.app._transliteration_enabled
     await pilot.press("t")
     await pilot.pause()
     # still open, no crash
     assert isinstance(pilot.app.screen, LyricsPopup)
+    # 't' flips the preference, which lives on the app (persisted in
+    # session.json) and is mirrored on the view.
+    assert pilot.app._transliteration_enabled is (not before)
+    assert view._transliteration_enabled is (not before)
 
 
 async def test_popup_scroll_keys_do_not_crash(pilot):

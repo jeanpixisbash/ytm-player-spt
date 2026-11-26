@@ -312,7 +312,7 @@ class YTMPlayerApp(
         # IPC server for CLI command channel.
         self._ipc_server: IPCServer | None = None
 
-        # Sidebar state: per-page playlist sidebar visibility and global lyrics toggle.
+        # Sidebar state: per-page playlist sidebar visibility.
         # Default True for all pages -- user can toggle off per-view.
         self._sidebar_default: bool = True
         self._sidebar_per_page: dict[str, bool] = {}
@@ -321,7 +321,7 @@ class YTMPlayerApp(
         self._transliteration_enabled: bool = self.settings.lyrics.transliteration
 
         # Active pane for keyboard focus traversal (Ctrl+w h/l/w). One of
-        # "content" (default), "playlists", or "lyrics". Drives which widget
+        # "content" (default) or "playlists". Drives which widget
         # movement/select/filter actions are routed to. Reset to "content"
         # on every page navigation.
         self._active_pane: str = "content"

@@ -49,7 +49,7 @@ class LyricsPopup(BasePopup[None]):
     def compose(self) -> ComposeResult:
         with Vertical():
             yield LyricsView(id="lyrics-view")
-            yield Static("esc cerrar \u00b7 t transliterar", id="lp-hint")
+            yield Static("esc close \u00b7 t transliterate", id="lp-hint")
 
     def on_mount(self) -> None:
         self._view().activate()
