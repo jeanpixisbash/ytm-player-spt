@@ -71,7 +71,7 @@ class _TrackInfo(Widget):
             result.append(f" {_ICON_STOPPED} ", style=theme.muted_text)
 
         if self.title:
-            max_w = max(10, self.size.width - 30)
+            max_w = max(10, self.size.width - 4)
             title_w = min(len(self.title), max_w // 2)
             artist_w = min(len(self.artist), max_w // 3)
             album_w = max_w - title_w - artist_w - 8
@@ -302,7 +302,7 @@ class PlaybackBar(Widget):
         dock: bottom;
         height: 4;
         background: $playback-bar-bg;
-        border-top: solid $border;
+        border: round $primary;
     }
     PlaybackBar #pb-outer {
         height: 100%;
@@ -330,6 +330,7 @@ class PlaybackBar(Widget):
     }
     PlaybackBar #pb-controls {
         width: auto;
+        min-width: 40;
         height: 100%;
         align-vertical: middle;
     }

@@ -30,11 +30,18 @@ class HeaderBar(Widget):
     HeaderBar {
         dock: top;
         height: 1;
-        background: $playback-bar-bg;
+        background: $surface;
     }
     HeaderBar #header-inner {
         height: 1;
         width: 1fr;
+    }
+    HeaderBar #header-title {
+        height: 1;
+        width: auto;
+        padding: 0 1;
+        color: $primary;
+        text-style: bold;
     }
     HeaderBar #header-spacer {
         width: 1fr;
@@ -76,6 +83,7 @@ class HeaderBar(Widget):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="header-inner"):
+            yield Static("\u266b ytm-player", id="header-title")
             yield Static("\u2630 Playlists", id="toggle-playlist", classes="hb-toggle")
             yield Static("\u2190 Back", id="back-btn", classes="hb-toggle")
             yield Static("Forward \u2192", id="forward-btn", classes="hb-toggle")

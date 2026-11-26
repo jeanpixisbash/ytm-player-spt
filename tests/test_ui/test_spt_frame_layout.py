@@ -82,3 +82,18 @@ async def test_hiding_sidebar_keeps_app_alive(frame):
     assert frame.query_one("#playlist-sidebar").has_class("hidden")
     assert frame.query_one("#app-footer", FooterBar) is not None  # aún resoluble
     frame._apply_playlist_sidebar(True)
+
+
+async def test_narrow_terminal_mounts_cleanly():
+    # Review Focus 2
+    class _Narrow(_FrameApp):
+        pass
+
+    async with _Narrow().run_test(size=(80, 24)) as pilot:
+        app = pilot.app
+        assert app.query_one("#pb-controls") is not None
+        assert app.query_one("#pb-progress-zone") is not None
+
+
+async def test_header_has_title(frame):
+    assert frame.query_one("#app-header").query_one("#header-title") is not None

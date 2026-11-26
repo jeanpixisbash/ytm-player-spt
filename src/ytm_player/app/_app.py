@@ -180,6 +180,7 @@ class YTMPlayerApp(
     #main-content {
         width: 1fr;
         height: 1fr;
+        border: round $primary;
     }
 
     #playback-bar {
