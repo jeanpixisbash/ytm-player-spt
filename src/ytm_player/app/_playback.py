@@ -23,7 +23,6 @@ from ytm_player.app._ownership import (
     playback_request,
 )
 from ytm_player.config.settings import prefetch_ahead_count
-from ytm_player.ui.header_bar import HeaderBar
 from ytm_player.ui.playback_bar import PlaybackBar
 from ytm_player.ui.widgets.track_table import TrackTable
 from ytm_player.utils.formatting import get_video_id, normalize_tracks
@@ -703,13 +702,6 @@ class PlaybackMixin(YTMHostBase):
             bar.update_like_status(track.get("likeStatus"))
         except Exception:
             logger.debug("Failed to update like status on track change", exc_info=True)
-
-        # Un-dim the header lyrics toggle.
-        try:
-            header = self.query_one("#app-header", HeaderBar)
-            header.set_lyrics_dimmed(False)
-        except Exception:
-            pass
 
         # Update playing indicator on any visible TrackTable.
         video_id = track.get("video_id", "")

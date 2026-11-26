@@ -823,13 +823,6 @@ class YTMPlayerApp(
         # Poll playback position on a timer (avoids cross-thread issues).
         self._poll_timer = self.set_interval(_POSITION_POLL_INTERVAL, self._poll_position)
 
-        # Dim the header lyrics toggle until a track is playing.
-        try:
-            header = self.query_one("#app-header", HeaderBar)
-            header.set_lyrics_dimmed(True)
-        except Exception:
-            pass
-
         # Load playlist sidebar data.
         try:
             ps = self.query_one("#playlist-sidebar", PlaylistSidebar)

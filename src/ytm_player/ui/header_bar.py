@@ -20,6 +20,9 @@ class HeaderBar(Widget):
     class ToggleLyricsSidebar(Message):
         """Emitted when the lyrics sidebar toggle is clicked."""
 
+    class ShowLyrics(Message):
+        """Emitted when the Lyrics button is clicked (opens the popup)."""
+
     class BackRequested(Message):
         """Emitted when the back button is clicked."""
 
@@ -100,7 +103,7 @@ class HeaderBar(Widget):
             self.post_message(self.TogglePlaylistSidebar())
         elif target.id == "toggle-lyrics":
             event.stop()
-            self.post_message(self.ToggleLyricsSidebar())
+            self.post_message(self.ShowLyrics())
         elif target.id == "back-btn":
             event.stop()
             self.post_message(self.BackRequested())

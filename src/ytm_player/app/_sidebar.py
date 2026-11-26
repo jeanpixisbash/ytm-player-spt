@@ -8,6 +8,7 @@ from ytm_player.app._base import YTMHostBase
 from ytm_player.app._ownership import Policy, owns_request, playback_request
 from ytm_player.ui.header_bar import HeaderBar
 from ytm_player.ui.popups.actions import ActionsPopup
+from ytm_player.ui.popups.lyrics_popup import LyricsPopup
 from ytm_player.ui.sidebars.lyrics_sidebar import LyricsSidebar
 from ytm_player.ui.sidebars.playlist_sidebar import LibraryPanel, PlaylistSidebar
 from ytm_player.utils.formatting import strip_vl_prefix
@@ -260,6 +261,10 @@ class SidebarMixin(YTMHostBase):
 
     def on_header_bar_toggle_lyrics_sidebar(self, message: HeaderBar.ToggleLyricsSidebar) -> None:
         self._toggle_lyrics_sidebar()
+
+    def on_header_bar_show_lyrics(self, message: HeaderBar.ShowLyrics) -> None:
+        """Open the centred lyrics popup (the Lyrics button's new action)."""
+        self.push_screen(LyricsPopup())
 
     async def on_header_bar_back_requested(self, message: HeaderBar.BackRequested) -> None:
         """Header back-button click → pop the nav stack."""

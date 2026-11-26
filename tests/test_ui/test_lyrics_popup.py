@@ -81,3 +81,9 @@ async def test_popup_narrow_terminal_mounts_cleanly():
         pilot.app.push_screen(LyricsPopup())
         await pilot.pause()
         assert pilot.app.screen.query_one("#lyrics-view") is not None
+
+
+async def test_header_lyrics_click_opens_popup(pilot):
+    await pilot.click("#toggle-lyrics")
+    await pilot.pause()
+    assert isinstance(pilot.app.screen, LyricsPopup)
