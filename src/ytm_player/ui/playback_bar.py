@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
-from textual.events import Click, MouseScrollDown, MouseScrollUp
+from textual.events import Click, MouseScrollDown, MouseScrollUp, Resize
 from textual.message import Message
 from textual.reactive import reactive
 from textual.widget import Widget
@@ -315,6 +315,8 @@ class PlaybackBar(Widget):
     PlaybackBar #pb-art {
         width: 6;
         height: 2;
+        min-width: 6;
+        min-height: 2;
         margin: 0 1 0 0;
     }
     PlaybackBar #pb-track-info {
@@ -330,6 +332,9 @@ class PlaybackBar(Widget):
     }
     PlaybackBar #pb-controls {
         width: auto;
+        /* Approx. width of the fixed control cluster (heart, shuffle, repeat,
+           volume, transport). `width: auto` under-counts the buttons' padding,
+           which clipped the transport until Task 2 (see the ledger note). */
         min-width: 40;
         height: 100%;
         align-vertical: middle;
@@ -357,6 +362,19 @@ class PlaybackBar(Widget):
                 yield _FooterButton("\u23ee", "prev")
                 yield _FooterButton("\u23ef", "play_pause")
                 yield _FooterButton("\u23ed", "next")
+
+    def on_resize(self, event: Resize) -> None:
+        """Drop the album art on a narrow bar so the track title stays readable.
+
+        The three zones are fixed-ish (controls ~40 cols, progress takes the
+        rest), so below ~110 columns the now-playing zone can't fit both the
+        art and a legible title. Matches the spec's "hide the art when the
+        terminal is small" guidance.
+        """
+        from ytm_player.config.settings import get_settings
+
+        art = self.query_one("#pb-art", AlbumArt)
+        art.display = get_settings().ui.album_art and self.size.width >= 110
 
     def on_click(self, event: Click) -> None:
         """Right-click on the playback bar opens track actions."""
