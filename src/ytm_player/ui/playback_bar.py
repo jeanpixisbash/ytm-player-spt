@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from rich.text import Text
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal
 from textual.events import Click, MouseScrollDown, MouseScrollUp
 from textual.message import Message
 from textual.reactive import reactive
@@ -286,9 +286,8 @@ class _HeartButton(Widget):
 class PlaybackBar(Widget):
     """Persistent playback bar showing track info, progress, and controls.
 
-    Layout (2 lines + optional album art):
-        Line 1: [art] > Song Title -- Artist Name -- Album       vol  repeat  shuffle
-        Line 2: [art]  1:23 [===========>---------] 4:56
+    Layout (one row, three zones + optional album art):
+        [art] Song -- Artist -- Album   ──●──── 1:23 3:45   ⏮ ⏯ ⏭  ♥ 🔀 🔁 🔊
     """
 
     class TrackRightClicked(Message):
@@ -309,28 +308,30 @@ class PlaybackBar(Widget):
         height: 100%;
         width: 1fr;
     }
+    PlaybackBar #pb-now-playing {
+        width: 1fr;
+        height: 100%;
+    }
     PlaybackBar #pb-art {
-        width: 10;
-        height: 3;
+        width: 6;
+        height: 2;
         margin: 0 1 0 0;
-    }
-    PlaybackBar #pb-content {
-        width: 1fr;
-        height: auto;
-    }
-    PlaybackBar #pb-top-row {
-        height: 1;
-        width: 1fr;
-    }
-    PlaybackBar #pb-bottom-row {
-        height: 1;
-        width: 1fr;
     }
     PlaybackBar #pb-track-info {
         width: 1fr;
     }
+    PlaybackBar #pb-progress-zone {
+        width: 2fr;
+        height: 100%;
+        align-vertical: middle;
+    }
     PlaybackBar #pb-progress {
         width: 1fr;
+    }
+    PlaybackBar #pb-controls {
+        width: auto;
+        height: 100%;
+        align-vertical: middle;
     }
     """
 
@@ -339,19 +340,22 @@ class PlaybackBar(Widget):
 
         settings = get_settings()
         with Horizontal(id="pb-outer"):
-            art = AlbumArt(id="pb-art")
-            if not settings.ui.album_art:
-                art.display = False
-            yield art
-            with Vertical(id="pb-content"):
-                with Horizontal(id="pb-top-row"):
-                    yield _TrackInfo(id="pb-track-info")
-                    yield _HeartButton(id="pb-heart")
-                    yield _VolumeDisplay(id="pb-volume")
-                    yield _RepeatButton(id="pb-repeat")
-                    yield _ShuffleButton(id="pb-shuffle")
-                with Horizontal(id="pb-bottom-row"):
-                    yield PlaybackProgress(bar_style=settings.ui.progress_style, id="pb-progress")
+            with Horizontal(id="pb-now-playing"):
+                art = AlbumArt(id="pb-art")
+                if not settings.ui.album_art:
+                    art.display = False
+                yield art
+                yield _TrackInfo(id="pb-track-info")
+            with Horizontal(id="pb-progress-zone"):
+                yield PlaybackProgress(bar_style=settings.ui.progress_style, id="pb-progress")
+            with Horizontal(id="pb-controls"):
+                yield _HeartButton(id="pb-heart")
+                yield _ShuffleButton(id="pb-shuffle")
+                yield _RepeatButton(id="pb-repeat")
+                yield _VolumeDisplay(id="pb-volume")
+                yield _FooterButton("\u23ee", "prev")
+                yield _FooterButton("\u23ef", "play_pause")
+                yield _FooterButton("\u23ed", "next")
 
     def on_click(self, event: Click) -> None:
         """Right-click on the playback bar opens track actions."""
@@ -540,11 +544,7 @@ class FooterBar(Widget):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="footer-inner"):
-            # Playback controls (icon-only).
-            yield _FooterButton("\u23ee", "prev")
-            yield _FooterButton("\u23ef", "play_pause")
-            yield _FooterButton("\u23ed", "next")
-            # Page navigation.
+            # Page navigation (transport now lives in the playback bar).
             yield _FooterButton("Library", "library", id="footer-library")
             yield _FooterButton("Search", "search", id="footer-search")
             yield _FooterButton("Browse", "browse", id="footer-browse")
