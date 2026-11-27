@@ -1,4 +1,4 @@
-"""Pure game logic for the "Compa" mini-game.
+"""Pure game logic for the "Compa" platformer mini-game.
 
 This module is deliberately free of Textual imports: it holds the state, the
 physics and a renderer that turns a :class:`GameModel` into a list of plain
@@ -6,9 +6,16 @@ text lines. The modal screen (``ui/game.py``) owns the timer and the keys and
 simply calls :func:`render_scene`. Keeping it pure means the whole game can be
 tested headless without mounting any UI.
 
-Fixed-pulse model: notes spawn at a constant tempo (BPM), not from audio
-analysis (the app has no BPM source). See the design doc under
-``docs/superpowers/specs/``.
+Model: a single-screen platformer. Notes are platforms that scroll in from the
+right on a fixed pulse (the app has no BPM/audio-analysis source: a fixed pulse
+is honest and cheap); the hero is carried left by the platform it stands on and
+must jump to the next one before the void eats it. A fall restarts the run in
+place. Physics advance in fixed ``PHYS_MS`` sub-steps so behaviour does not
+depend on the caller's tick rate.
+
+NOTE: the on-screen strings are Spanish on purpose — the owner pinned them for
+this personal fork (``★ Juega``, the HUD hint); every other string in ``src/``
+is English.
 """
 
 from __future__ import annotations
@@ -18,38 +25,55 @@ from dataclasses import dataclass
 
 # --- tuning constants -------------------------------------------------------
 
-MIN_BPM = 40
-MAX_BPM = 240
+MIN_BPM = 60
+MAX_BPM = 200
 
-#: Column the hero stands on (its left edge).
-HERO_COL = 4
+#: Width, in columns, of a note platform.
+NOTE_WIDTH = 3
 
-#: How long a note takes to travel one column.
-MOVE_MS = 90
-
-#: Total airtime of a jump, and its apex height in rows.
-JUMP_MS = 380
-JUMP_HEIGHT = 3
-
-#: How long the hero stays in the "stumbling" pose after a hit.
-STUMBLE_MS = 200
-
-#: Glyphs a note can be drawn with (chosen via the injected RNG).
-NOTE_GLYPHS: tuple[str, ...] = ("♪", "♫", "♩")
+#: Glyphs a note platform can be drawn with (chosen via the injected RNG).
+NOTE_GLYPHS: tuple[str, ...] = ("♪", "♫", "♩", "♬")
 
 #: Hero poses, each a small block of text (3 rows tall, 3 cols wide).
 HERO_FRAMES: dict[str, list[str]] = {
     "stand": [" O ", "/|\\", "/ \\"],
     "jump": ["\\O/", " | ", "/ \\"],
-    "stumble": [" O ", "/|\\", "> <"],
+    "fall": [" O ", "/|\\", "\\ /"],
 }
+
+#: Physics run in fixed sub-steps of this many ms, so behaviour is independent
+#: of how often ``tick`` is called.
+PHYS_MS = 10
+
+#: How long the world takes to scroll one column at 120 BPM (scales with bpm).
+BASE_MS_PER_COL = 150
+
+#: Target gap between spawned notes, in columns, plus its random spread.
+GAP_CELLS = 6
+GAP_JITTER = 3
+MIN_GAP_CELLS = 4
+
+#: Gravity (rows per sub-step squared) and jump impulse (rows per sub-step).
+#: Tuned so a full jump lasts ~400 ms and peaks ~2.5 rows up.
+GRAVITY = 0.0125
+JUMP_V = -0.25
+
+#: Opening grace before the first note spawns (ms), and the frozen pause on a
+#: fall before the run restarts (ms).
+GRACE_MS = 600
+RESTART_MS = 800
+
+
+def _start_row(rows: int) -> int:
+    return max(2, min(rows - 1, rows // 2))
 
 
 @dataclass
 class Note:
-    """A single note flowing right-to-left along the lane."""
+    """A note platform; ``row`` is the row of its top surface."""
 
     col: int
+    row: int
     glyph: str
 
 
@@ -60,38 +84,73 @@ class GameModel:
         self,
         *,
         width: int,
+        rows: int,
         bpm: int = 120,
         rng: random.Random | None = None,
     ) -> None:
-        self.width = max(1, int(width))
+        self.width = max(NOTE_WIDTH, int(width))
+        self.rows = max(1, int(rows))
         self.bpm = MIN_BPM
         self.set_bpm(bpm)
-        self.notes: list[Note] = []
-        self.jumped = 0
-        self.combo = 0
-        self.stumbling = False
-        self.airborne = False
-        self.hero_row = 0
-        self.steps = 0
 
         self._rng = rng if rng is not None else random.Random()
-        self._pulse_acc = 0.0
-        self._move_acc = 0
-        self._jump_ms = 0
-        self._stumble_ms = 0
+
+        self.notes: list[Note] = []
+        self.hero_col = 0
+        self.hero_row = 0.0
+        self.hero_vy = 0.0
+        self.airborne = False
+        self.notas = 0
+        self.combo = 0
+        self.mejor = 0
+        self.restarting = False
+        self.steps = 0
+
+        self._base_row = _start_row(self.rows)
+        self._phys_acc = 0
+        self._scroll_acc = 0.0
+        self._cols_since_spawn = 0
+        self._next_gap = GAP_CELLS
+        self._grace_ms = GRACE_MS
+        self._restart_ms = 0
+
+        self._reset()
 
     # -- input ---------------------------------------------------------------
+
+    def move_left(self) -> None:
+        self.hero_col = max(0, self.hero_col - 1)
+
+    def move_right(self) -> None:
+        self.hero_col = min(self.width - NOTE_WIDTH, self.hero_col + 1)
 
     def jump(self) -> None:
         """Start a jump, but only from the ground (key spam is a no-op)."""
         if self.airborne:
             return
         self.airborne = True
-        self._jump_ms = 0
+        self.hero_vy = JUMP_V
 
     def set_bpm(self, bpm: int) -> None:
-        """Set the tempo, clamped to a sane range."""
         self.bpm = max(MIN_BPM, min(MAX_BPM, int(bpm)))
+
+    def ms_per_col(self) -> float:
+        """Milliseconds the world takes to scroll one column."""
+        return BASE_MS_PER_COL * 120 / self.bpm
+
+    # -- queries -------------------------------------------------------------
+
+    def grounded(self) -> bool:
+        """True while the hero rests on a platform (not jumping or falling)."""
+        return not self.airborne
+
+    def support_row(self) -> int | None:
+        """The surface row of the platform under the hero, else ``None``."""
+        want = round(self.hero_row) + 1
+        for note in self.notes:
+            if note.row == want and self._over(note):
+                return note.row
+        return None
 
     # -- simulation ----------------------------------------------------------
 
@@ -99,122 +158,121 @@ class GameModel:
         """Advance the world by ``dt_ms`` milliseconds."""
         dt_ms = max(0, int(dt_ms))
 
-        self._advance_jump(dt_ms)
-        self._spawn(dt_ms)
-        self._move(dt_ms)
-        self._resolve_collisions()
-        self._decay_stumble(dt_ms)
-
-    def _advance_jump(self, dt_ms: int) -> None:
-        if not self.airborne:
-            self.hero_row = 0
+        if self.restarting:
+            self._restart_ms -= dt_ms
+            if self._restart_ms <= 0:
+                self._reset()
             return
-        self._jump_ms += dt_ms
-        if self._jump_ms >= JUMP_MS:
-            self.airborne = False
-            self._jump_ms = 0
-            self.hero_row = 0
-            return
-        frac = self._jump_ms / JUMP_MS
-        self.hero_row = round(JUMP_HEIGHT * 4 * frac * (1 - frac))
 
-    def _spawn(self, dt_ms: int) -> None:
-        pulse = 60000.0 / self.bpm
-        self._pulse_acc += dt_ms
-        while self._pulse_acc >= pulse:
-            self._pulse_acc -= pulse
-            self.notes.append(Note(col=self.width - 1, glyph=self._rng.choice(NOTE_GLYPHS)))
-
-    def _move(self, dt_ms: int) -> None:
-        self._move_acc += dt_ms
-        while self._move_acc >= MOVE_MS:
-            self._move_acc -= MOVE_MS
-            self.steps += 1
-            for note in self.notes:
-                note.col -= 1
-            self._resolve_collisions()
-
-    def _resolve_collisions(self) -> None:
-        survivors: list[Note] = []
-        for note in self.notes:
-            if note.col > HERO_COL:
-                survivors.append(note)
+        self._phys_acc += dt_ms
+        while self._phys_acc >= PHYS_MS:
+            self._phys_acc -= PHYS_MS
+            self._physics_step()
+            if self.restarting:
+                return
+            if self._grace_ms > 0:
+                self._grace_ms = max(0, self._grace_ms - PHYS_MS)
                 continue
-            if self.airborne:
-                self.jumped += 1
-                self.combo += 1
+            self._scroll_acc += PHYS_MS
+            if self._scroll_acc >= self.ms_per_col():
+                self._scroll_acc -= self.ms_per_col()
+                self._scroll_step()
+
+    # -- internals -----------------------------------------------------------
+
+    def _reset(self) -> None:
+        row = _start_row(self.rows)
+        col = max(0, self.width // 2 - NOTE_WIDTH // 2)
+        self._base_row = row
+        self.notes = [Note(col=col, row=row, glyph="♪")]
+        self.hero_col = col
+        self.hero_row = float(row - 1)
+        self.hero_vy = 0.0
+        self.airborne = False
+        self.notas = 0
+        self.combo = 0
+        self.restarting = False
+        self.steps = 0
+        self._phys_acc = 0
+        self._scroll_acc = 0.0
+        self._cols_since_spawn = 0
+        self._next_gap = self._roll_gap()
+        self._grace_ms = GRACE_MS
+        self._restart_ms = 0
+
+    def _roll_gap(self) -> int:
+        spread = self._rng.randint(-GAP_JITTER, GAP_JITTER)
+        return max(MIN_GAP_CELLS, GAP_CELLS + spread)
+
+    def _over(self, note: Note) -> bool:
+        """True when the hero (3 wide) is centred over ``note``."""
+        return note.col <= self.hero_col + 1 <= note.col + NOTE_WIDTH - 1
+
+    def _physics_step(self) -> None:
+        if not self.airborne:
+            surface = self.support_row()
+            if surface is None:
+                self.airborne = True
+                self.hero_vy = 0.0
             else:
-                self.stumbling = True
-                self._stumble_ms = 0
-                self.combo = 0
-        self.notes = survivors
-
-    def _decay_stumble(self, dt_ms: int) -> None:
-        if not self.stumbling:
+                self.hero_row = float(surface - 1)
             return
-        self._stumble_ms += dt_ms
-        if self._stumble_ms >= STUMBLE_MS:
-            self.stumbling = False
-            self._stumble_ms = 0
 
+        self.hero_vy += GRAVITY
+        old = self.hero_row
+        self.hero_row += self.hero_vy
 
-def _hero_frame(model: GameModel) -> list[str]:
-    if model.stumbling:
-        return HERO_FRAMES["stumble"]
-    if model.airborne:
-        return HERO_FRAMES["jump"]
-    return HERO_FRAMES["stand"]
+        if self.hero_vy > 0:
+            surface = self._surface_crossed(old, self.hero_row)
+            if surface is not None:
+                self.hero_row = float(surface - 1)
+                self.hero_vy = 0.0
+                self.airborne = False
+                self.notas += 1
+                self.combo += 1
+                self.mejor = max(self.mejor, self.notas)
+                return
 
+        if self.hero_row >= self.rows:
+            self._begin_restart()
 
-def render_scene(model: GameModel, *, width: int, height: int) -> list[str]:
-    """Render ``model`` into exactly ``height`` lines of ``width`` columns.
+    def _surface_crossed(self, old: float, new: float) -> int | None:
+        """A platform whose surface the hero crossed while descending (one-way)."""
+        for note in self.notes:
+            feet = note.row - 1
+            if old < feet <= new and self._over(note):
+                return note.row
+        return None
 
-    Every write is bounds-checked, so an undersized terminal simply clips
-    instead of raising (the game must survive very small windows).
-    """
-    width = max(0, int(width))
-    height = max(0, int(height))
-    rows: list[list[str]] = [[" "] * width for _ in range(height)]
+    def _begin_restart(self) -> None:
+        self.restarting = True
+        self._restart_ms = RESTART_MS
+        self.hero_row = min(self.hero_row, float(self.rows))
+        self.combo = 0
 
-    def put(row: int, col: int, ch: str) -> None:
-        if ch and 0 <= row < height and 0 <= col < width:
-            rows[row][col] = ch
+    def _scroll_step(self) -> None:
+        self.steps += 1
+        for note in self.notes:
+            note.col -= 1
+        self.notes = [n for n in self.notes if n.col + NOTE_WIDTH > 0]
 
-    ground_row = height - 2
-    hud_row = height - 1
+        if not self.airborne:
+            self.hero_col = max(0, self.hero_col - 1)
+            if self.support_row() is None:
+                self.airborne = True
+                self.hero_vy = 0.0
 
-    # Decorative equalizer band (style C). Cosmetic only; it does not react to
-    # the real audio. Drawn near the top, and only when there is room.
-    if height >= 6 and width > 0:
-        bars = "▁▂▃▄▅▆▇"
-        phase = model.steps
-        for col in range(0, width, 4):
-            put(1, col, bars[(col // 4 + phase) % len(bars)])
+        self._cols_since_spawn += 1
+        if self._cols_since_spawn >= self._next_gap:
+            self._cols_since_spawn = 0
+            self._next_gap = self._roll_gap()
+            self.notes.append(
+                Note(
+                    col=self.width,
+                    row=self._spawn_row(),
+                    glyph=self._rng.choice(NOTE_GLYPHS),
+                )
+            )
 
-    # Hero, lifted by the jump arc.
-    frame = _hero_frame(model)
-    feet_row = ground_row - 1 - model.hero_row
-    top = feet_row - len(frame) + 1
-    for i, line in enumerate(frame):
-        for j, ch in enumerate(line):
-            put(top + i, HERO_COL + j, ch)
-
-    # Notes on the lane just above the ground.
-    for note in model.notes:
-        put(ground_row - 1, note.col, note.glyph)
-
-    # Ground.
-    if 0 <= ground_row < height:
-        for col in range(width):
-            rows[ground_row][col] = "═"
-
-    # HUD: state plus a controls hint (the keys are re-purposed here, so the
-    # scene itself has to say what they do).
-    hud = (
-        f"tempo {model.bpm} · saltadas {model.jumped} · combo ×{model.combo}"
-        "  ·  space salta · +/- tempo · q salir"
-    )
-    for col, ch in enumerate(hud):
-        put(hud_row, col, ch)
-
-    return ["".join(row) for row in rows]
+    def _spawn_row(self) -> int:
+        return max(3, min(self.rows - 1, self._base_row + self._rng.randint(-2, 2)))

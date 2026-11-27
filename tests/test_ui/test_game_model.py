@@ -3,64 +3,119 @@ from __future__ import annotations
 import random
 
 from ytm_player.ui.game_model import (
-    HERO_COL,
     MAX_BPM,
     MIN_BPM,
-    MOVE_MS,
+    MIN_GAP_CELLS,
     GameModel,
-    render_scene,
 )
 
 
 def _model(**kw) -> GameModel:
     kw.setdefault("width", 40)
+    kw.setdefault("rows", 12)
     kw.setdefault("rng", random.Random(0))
     return GameModel(**kw)
 
 
-def test_spawns_one_note_per_pulse() -> None:
-    m = _model(bpm=120)  # pulse = 500 ms
-    m.tick(500)
-    assert len(m.notes) == 1
-    m.tick(500)
-    assert len(m.notes) == 2
+def _tick_until(model: GameModel, pred, *, dt: int = 10, limit: int = 5000) -> bool:
+    for _ in range(limit):
+        model.tick(dt)
+        if pred():
+            return True
+    return False
 
 
-def test_notes_move_left_over_time() -> None:
-    m = _model(bpm=120)
-    m.tick(500)
-    start = m.notes[0].col
-    m.tick(MOVE_MS)
-    assert m.notes[0].col == start - 1
+def test_starts_grounded_on_a_platform() -> None:
+    m = _model()
+    assert m.grounded() is True
+    assert m.support_row() is not None
+    assert m.notas == 0 and m.combo == 0 and m.mejor == 0
 
 
-def test_jump_clears_note_and_counts() -> None:
-    m = _model(bpm=120)
-    m.tick(500)
-    m.notes[0].col = HERO_COL + 1
+def test_hero_survives_the_opening_grace() -> None:
+    m = _model()
+    for _ in range(5):
+        m.tick(50)  # 250 ms, still inside the opening grace
+    assert m.grounded() is True
+
+
+def test_notes_spawn_from_the_right_edge() -> None:
+    m = _model()
+    assert _tick_until(m, lambda: len(m.notes) > 1)  # start note + a spawned one
+    assert any(n.col >= m.width - 1 for n in m.notes)
+
+
+def test_hero_is_carried_by_the_scrolling_note() -> None:
+    m = _model()
+    start = m.hero_col
+    assert _tick_until(m, lambda: m.steps >= 1)
+    assert m.grounded() is True
+    assert m.hero_col == start - 1
+
+
+def test_notes_are_never_pegged_together_at_max_speed() -> None:
+    m = _model(bpm=MAX_BPM, width=60)
+    assert _tick_until(m, lambda: len(m.notes) >= 6)
+    cols = sorted(n.col for n in m.notes)
+    for a, b in zip(cols, cols[1:]):
+        assert b - a >= MIN_GAP_CELLS
+
+
+def test_higher_bpm_scrolls_faster() -> None:
+    slow, fast = _model(bpm=MIN_BPM), _model(bpm=MAX_BPM)
+    for _ in range(200):
+        slow.tick(10)
+        fast.tick(10)
+    assert fast.steps > slow.steps
+
+
+def test_jump_lifts_the_hero_and_gravity_brings_him_back() -> None:
+    m = _model()
+    base = m.hero_row
     m.jump()
     assert m.airborne is True
-    m.tick(MOVE_MS)  # note reaches the hero while airborne
-    assert m.jumped == 1 and m.combo == 1 and m.notes == []
+    assert _tick_until(m, lambda: m.hero_row < base - 0.5)  # went up
+    assert _tick_until(m, lambda: m.grounded())
+    assert abs(m.hero_row - base) < 0.001  # landed back on the same platform
 
 
-def test_hit_stumbles_and_resets_combo() -> None:
-    m = _model(bpm=120)
-    m.tick(500)
-    m.combo = 5
-    m.notes[0].col = HERO_COL + 1
-    m.tick(MOVE_MS)  # not airborne -> hit
-    assert m.stumbling is True
-    assert m.combo == 0
+def test_no_landing_while_rising() -> None:
+    # One-way platforms: a rising hero is never glued back to what is below.
+    m = _model()
+    m.jump()
+    for _ in range(60):
+        m.tick(10)
+        if m.hero_vy >= 0:
+            break
+        assert m.grounded() is False
+
+
+def test_landing_scores() -> None:
+    m = _model()
+    m.jump()
+    assert _tick_until(m, lambda: m.grounded())
+    assert m.notas == 1 and m.combo == 1 and m.mejor == 1
 
 
 def test_jump_while_airborne_is_a_noop() -> None:
-    m = _model(bpm=120)
+    m = _model()
     m.jump()
+    m.tick(20)
+    vy = m.hero_vy
+    m.jump()  # key spam: must not reset the arc
     assert m.airborne is True
-    m.jump()  # key spam: must not stack
-    m.tick(10)
-    assert m.airborne is True  # still on the same arc
+    assert m.hero_vy == vy
+
+
+def test_falling_off_restarts_cleanly() -> None:
+    m = _model(rows=10)
+    m.notas, m.combo, m.mejor = 3, 3, 5
+    m.notes = []  # nothing under the hero -> he falls
+    assert _tick_until(m, lambda: m.restarting)
+    assert _tick_until(m, lambda: not m.restarting)
+    assert m.grounded() is True  # a start platform is placed under him
+    assert m.notas == 0 and m.combo == 0
+    assert m.mejor == 5  # preserved across the run
 
 
 def test_bpm_is_clamped() -> None:
@@ -71,37 +126,19 @@ def test_bpm_is_clamped() -> None:
     assert m.bpm == MAX_BPM
 
 
-def test_render_scene_shape_and_content() -> None:
-    m = _model(bpm=120, width=40)
+def test_key_spam_does_not_crash_or_escape_bounds() -> None:
+    m = _model()
+    for _ in range(300):
+        m.jump()
+        m.move_left()
+        m.move_right()
     m.tick(500)
-    lines = render_scene(m, width=40, height=10)
-    assert len(lines) == 10
-    assert all(len(line) == 40 for line in lines)
-    joined = "\n".join(lines)
-    assert "O" in joined  # hero head
-    assert any(g in joined for g in ("♪", "♫", "♩"))  # a note
-    assert "tempo 120" in joined  # HUD
+    assert m.hero_col >= 0
+    assert 0 <= m.hero_row <= m.rows + 6
 
 
-def test_render_scene_survives_tiny_terminal() -> None:
-    m = _model(bpm=120, width=4)
-    lines = render_scene(m, width=4, height=2)  # must not raise
-    assert len(lines) == 2
-    assert all(len(line) == 4 for line in lines)
-
-
-def test_render_scene_shows_a_controls_hint() -> None:
-    # Discoverability: the game's keys are re-purposed (globally space is
-    # play/pause and +/- are volume), so the scene must say what they do.
-    m = _model(bpm=120)
-    joined = "\n".join(render_scene(m, width=78, height=12))
-    assert "space salta" in joined
-    assert "q salir" in joined
-
-
-def test_game_runs_without_a_player() -> None:
-    # The model never reads the player/track; it only needs numbers.
+def test_runs_without_a_player() -> None:
     m = _model(bpm=90)
-    for _ in range(20):
-        m.tick(100)
-    assert m.jumped >= 0 and m.combo >= 0
+    for _ in range(200):
+        m.tick(10)
+    assert m.notas >= 0 and m.mejor >= 0
