@@ -69,16 +69,19 @@ modal over the current screen and closes with `escape` or `q`.
 ## Compa game
 
 Open it by clicking the "★ Juega" button in the header. It is a full-screen
-modal over the current screen; a little stickman jumps notes that flow in from
-the right on a fixed pulse, and the music keeps playing throughout. There is no
-game over — a missed note just makes him stumble and carry on; `+` / `-` tune
-the pulse to taste.
+modal over the current screen: the stickman runs across note-platforms that
+scroll in from the right on a music pulse (with a little random spacing), and
+the music keeps playing throughout. Hop onto the next platform before the
+falling edge catches you — fall and the run restarts in place, keeping your
+best. Landing a jump scores; `+` / `-` tune the pulse (game speed) to taste.
 
 | Key | Effect |
 |-----|--------|
-| `space` / `up` / `k` | Jump (only from the ground) |
-| `+` / `=` | Raise the pulse (BPM) |
-| `-` | Lower the pulse (BPM) |
+| `←` / `a` | Move left |
+| `→` / `d` | Move right |
+| `↑` / `space` / `k` | Jump (only from a platform) |
+| `+` / `=` | Raise the pulse (game speed) |
+| `-` | Lower the pulse (game speed) |
 | `q` / `escape` | Close the game (playback keeps going) |
 
 Note: these keys are re-purposed while the game is open. Elsewhere in the app

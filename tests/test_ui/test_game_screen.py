@@ -117,3 +117,10 @@ async def test_leave_mid_jump_is_clean() -> None:
         await pilot.press("escape")  # leave mid-jump
         await pilot.pause()
         assert not isinstance(pilot.app.screen, GameScreen)
+
+
+async def test_header_button_opens_the_game() -> None:
+    async with _FrameApp().run_test(size=(120, 40)) as pilot:
+        await pilot.click("#toggle-game")
+        await pilot.pause()
+        assert isinstance(pilot.app.screen, GameScreen)
