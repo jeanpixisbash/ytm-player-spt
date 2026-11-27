@@ -20,6 +20,9 @@ class HeaderBar(Widget):
     class ShowLyrics(Message):
         """Emitted when the Lyrics button is clicked (opens the popup)."""
 
+    class ShowGame(Message):
+        """Emitted when the Juega button is clicked (opens the mini-game)."""
+
     class BackRequested(Message):
         """Emitted when the back button is clicked."""
 
@@ -83,6 +86,7 @@ class HeaderBar(Widget):
             yield Static("\u2190 Back", id="back-btn", classes="hb-toggle")
             yield Static("Forward \u2192", id="forward-btn", classes="hb-toggle")
             yield Static(id="header-spacer")
+            yield Static("\u2605 Juega", id="toggle-game", classes="hb-toggle")
             yield Static("\u266b Lyrics", id="toggle-lyrics", classes="hb-toggle")
 
     def on_click(self, event: Click) -> None:
@@ -93,6 +97,9 @@ class HeaderBar(Widget):
         if target.id == "toggle-playlist":
             event.stop()
             self.post_message(self.TogglePlaylistSidebar())
+        elif target.id == "toggle-game":
+            event.stop()
+            self.post_message(self.ShowGame())
         elif target.id == "toggle-lyrics":
             event.stop()
             self.post_message(self.ShowLyrics())

@@ -6,6 +6,7 @@ import logging
 
 from ytm_player.app._base import YTMHostBase
 from ytm_player.app._ownership import Policy, owns_request, playback_request
+from ytm_player.ui.game import GameScreen
 from ytm_player.ui.header_bar import HeaderBar
 from ytm_player.ui.popups.actions import ActionsPopup
 from ytm_player.ui.popups.lyrics_popup import LyricsPopup
@@ -202,6 +203,10 @@ class SidebarMixin(YTMHostBase):
     def on_header_bar_show_lyrics(self, message: HeaderBar.ShowLyrics) -> None:
         """Open the centred lyrics popup (the Lyrics button's new action)."""
         self.push_screen(LyricsPopup())
+
+    def on_header_bar_show_game(self, message: HeaderBar.ShowGame) -> None:
+        """Open the Compa mini-game (the Juega button's action)."""
+        self.push_screen(GameScreen())
 
     async def on_header_bar_back_requested(self, message: HeaderBar.BackRequested) -> None:
         """Header back-button click → pop the nav stack."""
