@@ -90,6 +90,15 @@ def test_render_scene_survives_tiny_terminal() -> None:
     assert all(len(line) == 4 for line in lines)
 
 
+def test_render_scene_shows_a_controls_hint() -> None:
+    # Discoverability: the game's keys are re-purposed (globally space is
+    # play/pause and +/- are volume), so the scene must say what they do.
+    m = _model(bpm=120)
+    joined = "\n".join(render_scene(m, width=78, height=12))
+    assert "space salta" in joined
+    assert "q salir" in joined
+
+
 def test_game_runs_without_a_player() -> None:
     # The model never reads the player/track; it only needs numbers.
     m = _model(bpm=90)

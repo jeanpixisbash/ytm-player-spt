@@ -208,8 +208,12 @@ def render_scene(model: GameModel, *, width: int, height: int) -> list[str]:
         for col in range(width):
             rows[ground_row][col] = "═"
 
-    # HUD.
-    hud = f"tempo {model.bpm} · saltadas {model.jumped} · combo ×{model.combo}"
+    # HUD: state plus a controls hint (the keys are re-purposed here, so the
+    # scene itself has to say what they do).
+    hud = (
+        f"tempo {model.bpm} · saltadas {model.jumped} · combo ×{model.combo}"
+        "  ·  space salta · +/- tempo · q salir"
+    )
     for col, ch in enumerate(hud):
         put(hud_row, col, ch)
 
