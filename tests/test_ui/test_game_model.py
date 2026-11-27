@@ -64,6 +64,18 @@ def test_notes_are_never_pegged_together_at_max_speed() -> None:
         assert b - a >= MIN_GAP_CELLS
 
 
+def test_platforms_stay_within_one_jump_reach() -> None:
+    # The jump peaks ~2.5 rows, so a platform more than 2 rows above the one
+    # the hero stands on is unreachable: spawn heights must respect that, or
+    # some transitions are forced death regardless of skill.
+    m = _model(width=60, rows=14)
+    for _ in range(4000):
+        m.tick(10)
+        ordered = sorted(m.notes, key=lambda n: n.col)  # col order == spawn order
+        for below, above in zip(ordered, ordered[1:]):
+            assert abs(above.row - below.row) <= 2, (below.row, above.row)
+
+
 def test_higher_bpm_scrolls_faster() -> None:
     slow, fast = _model(bpm=MIN_BPM), _model(bpm=MAX_BPM)
     for _ in range(200):

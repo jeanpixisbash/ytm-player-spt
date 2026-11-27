@@ -106,7 +106,7 @@ class GameModel:
         self.restarting = False
         self.steps = 0
 
-        self._base_row = _start_row(self.rows)
+        self._last_spawn_row = _start_row(self.rows)
         self._phys_acc = 0
         self._scroll_acc = 0.0
         self._cols_since_spawn = 0
@@ -183,7 +183,7 @@ class GameModel:
     def _reset(self) -> None:
         row = _start_row(self.rows)
         col = max(0, self.width // 2 - NOTE_WIDTH // 2)
-        self._base_row = row
+        self._last_spawn_row = row
         self.notes = [Note(col=col, row=row, glyph="♪")]
         self.hero_col = col
         self.hero_row = float(row - 1)
@@ -275,7 +275,13 @@ class GameModel:
             )
 
     def _spawn_row(self) -> int:
-        return max(3, min(self.rows - 1, self._base_row + self._rng.randint(-2, 2)))
+        # Height jitter is relative to the previous platform, not absolute, so
+        # consecutive platforms never differ by more than the jump can climb
+        # (the hero peaks ~2.5 rows): every gap stays reachable in one hop.
+        row = self._last_spawn_row + self._rng.randint(-2, 2)
+        row = max(3, min(self.rows - 1, row))
+        self._last_spawn_row = row
+        return row
 
 
 def render_scene(model: GameModel, *, width: int, height: int) -> list[str]:
