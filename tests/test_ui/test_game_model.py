@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import random
 
+import pytest
+
 from ytm_player.ui.game_model import (
     MAX_BPM,
     MIN_BPM,
     MIN_GAP_CELLS,
     GameModel,
+    render_scene,
 )
 
 
@@ -142,3 +145,30 @@ def test_runs_without_a_player() -> None:
     for _ in range(200):
         m.tick(10)
     assert m.notas >= 0 and m.mejor >= 0
+
+
+def test_render_scene_shape_and_content() -> None:
+    m = _model(width=40, rows=10)
+    for _ in range(20):
+        m.tick(50)
+    lines = render_scene(m, width=40, height=12)
+    assert len(lines) == 12
+    assert all(len(line) == 40 for line in lines)
+    joined = "\n".join(lines)
+    assert "O" in joined
+    assert any(g in joined for g in ("♪", "♫", "♩", "♬"))
+    assert "notas" in joined
+
+
+def test_render_scene_shows_controls_hint() -> None:
+    m = _model(width=80, rows=16)
+    joined = "\n".join(render_scene(m, width=80, height=18))
+    assert "saltar" in joined and "salir" in joined
+
+
+@pytest.mark.parametrize(("w", "h"), [(0, 0), (4, 2), (1, 1), (5, 0), (3, 20), (40, 2)])
+def test_render_scene_survives_tiny_terminal(w: int, h: int) -> None:
+    m = _model(width=40, rows=10)
+    lines = render_scene(m, width=w, height=h)  # must not raise
+    assert len(lines) == h
+    assert all(len(line) == w for line in lines)

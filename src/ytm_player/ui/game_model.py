@@ -276,3 +276,55 @@ class GameModel:
 
     def _spawn_row(self) -> int:
         return max(3, min(self.rows - 1, self._base_row + self._rng.randint(-2, 2)))
+
+
+def render_scene(model: GameModel, *, width: int, height: int) -> list[str]:
+    """Render ``model`` into exactly ``height`` lines of ``width`` columns.
+
+    Layout: an optional equalizer band on the top row, the playfield below it
+    (model row ``r`` -> screen row ``1 + r``) with the notes drawn as platforms
+    and the hero as its pose, and a HUD line on the last row. Every write is
+    bounds-checked, so an undersized terminal clips instead of raising.
+    """
+    width = max(0, int(width))
+    height = max(0, int(height))
+    grid = [[" "] * width for _ in range(height)]
+
+    def put(row: int, col: int, ch: str) -> None:
+        if 0 <= row < height and 0 <= col < width:
+            grid[row][col] = ch
+
+    def put_text(row: int, col: int, text: str) -> None:
+        for i, ch in enumerate(text):
+            if col + i >= width:
+                break
+            put(row, col + i, ch)
+
+    # Decorative equalizer band, only when there is room for it.
+    if height >= 5:
+        bars = "▁▂▃▅▆▇▆▅▃▂"
+        phase = model.steps % len(bars)
+        for col in range(width):
+            put(0, col, bars[(col + phase) % len(bars)])
+
+    # Notes are the platforms.
+    for note in model.notes:
+        put_text(1 + note.row, note.col, note.glyph * NOTE_WIDTH)
+
+    # Hero on top of the platform it stands on.
+    if model.airborne:
+        stance = "jump" if model.hero_vy < 0 else "fall"
+    else:
+        stance = "stand"
+    feet = 1 + round(model.hero_row)
+    for i, line in enumerate(HERO_FRAMES[stance]):
+        put_text(feet - 2 + i, model.hero_col, line)
+
+    # HUD.
+    hud = (
+        f"notas {model.notas} · combo ×{model.combo} · mejor {model.mejor}"
+        " · ←→ mover · ↑/space saltar · q salir"
+    )
+    put_text(height - 1, 0, hud)
+
+    return ["".join(row) for row in grid]
