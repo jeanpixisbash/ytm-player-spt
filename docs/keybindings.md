@@ -69,11 +69,12 @@ modal over the current screen and closes with `escape` or `q`.
 ## Compa game
 
 Open it by clicking the "★ Juega" button in the header. It is a full-screen
-modal over the current screen: the stickman runs across note-platforms that
-scroll in from the right on a music pulse (with a little random spacing), and
-the music keeps playing throughout. Hop onto the next platform before the
-falling edge catches you — fall and the run restarts in place, keeping your
-best. Landing a jump scores; `+` / `-` tune the pulse (game speed) to taste.
+modal over the current screen: note-platforms scroll in from the right on a
+music pulse, at an even spacing but with some height variation, and the music
+keeps playing throughout. The notes slide out from under the stickman, so hop
+to the next platform before yours drifts away — fall and the run restarts in
+place, keeping your best. Landing a jump scores; `+` / `-` tune the pulse (game
+speed) to taste.
 
 | Key | Effect |
 |-----|--------|

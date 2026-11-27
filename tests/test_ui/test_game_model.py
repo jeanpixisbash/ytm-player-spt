@@ -5,9 +5,10 @@ import random
 import pytest
 
 from ytm_player.ui.game_model import (
+    GAP_CELLS,
     MAX_BPM,
     MIN_BPM,
-    MIN_GAP_CELLS,
+    NOTE_WIDTH,
     GameModel,
     render_scene,
 )
@@ -48,24 +49,86 @@ def test_notes_spawn_from_the_right_edge() -> None:
     assert any(n.col >= m.width - 1 for n in m.notes)
 
 
-def test_hero_is_carried_by_the_scrolling_note() -> None:
+def test_hero_holds_his_column_while_the_world_scrolls() -> None:
+    # The hero is *not* carried by the scroll: he keeps his column and the notes
+    # slide out from under him. That is what stops a long run from drifting.
     m = _model()
     start = m.hero_col
-    assert _tick_until(m, lambda: m.steps >= 1)
-    assert m.grounded() is True
-    assert m.hero_col == start - 1
+    start_cols = sorted(n.col for n in m.notes)
+    assert _tick_until(m, lambda: m.steps >= 3)
+    assert m.hero_col == start
+    now = {n.col for n in m.notes}
+    assert all(c - 3 in now for c in start_cols)  # every note slid left three
 
 
-def test_notes_are_never_pegged_together_at_max_speed() -> None:
+def test_standing_still_eventually_drops_the_hero() -> None:
+    # Losing your footing is the whole pressure: if the hero never jumps, the
+    # note scrolls out from under him and he falls.
+    m = _model()
+    assert _tick_until(m, lambda: m.restarting, limit=2000)
+
+
+def test_notes_are_evenly_spaced_at_max_speed() -> None:
     m = _model(bpm=MAX_BPM, width=60)
     assert _tick_until(m, lambda: len(m.notes) >= 6)
     cols = sorted(n.col for n in m.notes)
     for a, b in zip(cols, cols[1:]):
-        assert b - a >= MIN_GAP_CELLS
+        assert b - a == GAP_CELLS
+
+
+def test_start_has_a_reachable_runway_of_platforms() -> None:
+    # The old model spawned a single note with the next one half a screen away,
+    # so the very first jump had nothing to land on. The start must be stocked.
+    m = _model(width=120, rows=20)
+    assert m.grounded() and m.support_row() is not None
+    cols = sorted(n.col for n in m.notes)
+    assert len(cols) >= 3
+    for a, b in zip(cols, cols[1:]):
+        assert b - a <= GAP_CELLS
+
+
+def test_blind_jumping_never_falls() -> None:
+    # Playability guard: a player who only ever jumps the instant he lands must
+    # never be forced into the void, at any tempo. This is the whole game.
+    for bpm in (MIN_BPM, 90, 120, 160, MAX_BPM):
+        m = _model(width=120, rows=20, bpm=bpm)
+        fell = False
+        for _ in range(12000):  # two minutes of game time
+            m.jump()  # a no-op while airborne
+            m.tick(10)
+            fell = fell or m.restarting
+        assert fell is False, f"forced fall at {bpm} bpm"
+
+
+def test_every_landing_leaves_the_hero_on_the_platform() -> None:
+    # The landing window is deliberately generous, so a landing must still leave
+    # the hero overlapping a real platform — never standing in the gap beside it.
+    for bpm in (MIN_BPM, 120, MAX_BPM):
+        m = _model(width=60, bpm=bpm)
+        for _ in range(6000):
+            if not m.airborne and not m.restarting:
+                m.jump()
+            airborne = m.airborne
+            m.tick(10)
+            if airborne and not m.airborne and not m.restarting:
+                overlaps = any(
+                    n.col <= m.hero_col + NOTE_WIDTH - 1 and m.hero_col <= n.col + NOTE_WIDTH - 1
+                    for n in m.notes
+                )
+                assert overlaps, "landed in the void beside a note"
+
+
+def test_gaps_never_outrun_a_single_jump() -> None:
+    m = _model(width=120, rows=20, bpm=MAX_BPM)
+    for _ in range(3000):
+        m.tick(10)
+        cols = sorted(n.col for n in m.notes)
+        for a, b in zip(cols, cols[1:]):
+            assert b - a <= GAP_CELLS
 
 
 def test_platforms_stay_within_one_jump_reach() -> None:
-    # The jump peaks ~2.5 rows, so a platform more than 2 rows above the one
+    # The jump peaks about 3 rows, so a platform more than 2 rows above the one
     # the hero stands on is unreachable: spawn heights must respect that, or
     # some transitions are forced death regardless of skill.
     m = _model(width=60, rows=14)
@@ -90,8 +153,11 @@ def test_jump_lifts_the_hero_and_gravity_brings_him_back() -> None:
     m.jump()
     assert m.airborne is True
     assert _tick_until(m, lambda: m.hero_row < base - 0.5)  # went up
-    assert _tick_until(m, lambda: m.grounded())
-    assert abs(m.hero_row - base) < 0.001  # landed back on the same platform
+    assert _tick_until(m, lambda: m.grounded())  # gravity brought him back down
+    # A jump now carries the hero onto the *next* platform, so he lands within
+    # one hop of where he started, on a real platform — not necessarily the same.
+    assert abs(m.hero_row - base) <= 2
+    assert m.support_row() is not None
 
 
 def test_no_landing_while_rising() -> None:
