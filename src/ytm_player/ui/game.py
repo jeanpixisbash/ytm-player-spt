@@ -22,17 +22,29 @@ from ytm_player.ui.game_model import GameModel, render_scene
 
 DEFAULT_BPM = 120
 MIN_RENDER_WIDTH = 8
+TICK_MS = 60
 
 
 class GameScreen(ModalScreen[None]):
     """Dedicated screen where the hero hops across note-platforms.
 
     It takes its own keys (a modal screen's bindings win over the app's global
-    keymap), so the global ``Space`` = play/pause shortcut is left alone:
-    here the arrows move the hero and ``q`` / ``Esc`` leave the game.
+    keymap), so the global ``Space`` = play/pause and ``+`` / ``-`` = volume
+    shortcuts are left alone: here the arrows move the hero, ``Space`` jumps
+    and ``+`` / ``-`` set the pulse. A fall restarts the run in place.
     """
 
     BINDINGS = [
+        Binding("left", "move_left", "Left"),
+        Binding("a", "move_left", "Left", show=False),
+        Binding("right", "move_right", "Right"),
+        Binding("d", "move_right", "Right", show=False),
+        Binding("up", "jump", "Jump"),
+        Binding("space", "jump", "Jump", show=False),
+        Binding("k", "jump", "Jump", show=False),
+        Binding("plus", "speed_up", "Tempo +"),
+        Binding("equals_sign", "speed_up", "Tempo +", show=False),
+        Binding("minus", "speed_down", "Tempo -"),
         Binding("q", "dismiss_game", "Quit"),
         Binding("escape", "dismiss_game", "Close"),
     ]
@@ -66,7 +78,14 @@ class GameScreen(ModalScreen[None]):
             rows=max(1, size.height - 2),
             bpm=DEFAULT_BPM,
         )
+        # CPU gating: the interval exists only while this screen is mounted.
+        self._timer = self.set_interval(TICK_MS / 1000, self._on_tick)
         self._redraw()
+
+    def on_unmount(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
+            self._timer = None
 
     def on_resize(self, event: events.Resize) -> None:
         if self.model is None:
@@ -78,7 +97,43 @@ class GameScreen(ModalScreen[None]):
     def action_dismiss_game(self) -> None:
         self.dismiss(None)
 
+    def action_move_left(self) -> None:
+        if self.model is None:
+            return
+        self.model.move_left()
+        self._redraw()
+
+    def action_move_right(self) -> None:
+        if self.model is None:
+            return
+        self.model.move_right()
+        self._redraw()
+
+    def action_jump(self) -> None:
+        if self.model is None:
+            return
+        self.model.jump()
+        self._redraw()
+
+    def action_speed_up(self) -> None:
+        if self.model is None:
+            return
+        self.model.set_bpm(self.model.bpm + 10)
+        self._redraw()
+
+    def action_speed_down(self) -> None:
+        if self.model is None:
+            return
+        self.model.set_bpm(self.model.bpm - 10)
+        self._redraw()
+
     # -- internals -----------------------------------------------------------
+
+    def _on_tick(self) -> None:
+        if self.model is None:
+            return
+        self.model.tick(TICK_MS)
+        self._redraw()
 
     def _content_size(self) -> Size:
         size = self.size

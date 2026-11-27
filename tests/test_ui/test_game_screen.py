@@ -4,7 +4,7 @@ from textual.widgets import Static
 
 from ytm_player.app._app import YTMPlayerApp
 from ytm_player.ui.game import GameScreen
-from ytm_player.ui.game_model import GameModel
+from ytm_player.ui.game_model import MAX_BPM, MIN_BPM, GameModel
 
 
 class _FrameApp(YTMPlayerApp):
@@ -44,3 +44,76 @@ async def test_game_screen_uses_the_game_model() -> None:
         pilot.app.push_screen(GameScreen())
         await pilot.pause()
         assert isinstance(pilot.app.screen.model, GameModel)  # type: ignore[attr-defined]
+
+
+async def test_interval_runs_on_mount_and_stops_on_unmount() -> None:
+    async with _FrameApp().run_test(size=(80, 24)) as pilot:
+        pilot.app.push_screen(GameScreen())
+        await pilot.pause()
+        screen = pilot.app.screen
+        assert screen._timer is not None  # type: ignore[attr-defined]
+        await pilot.press("q")
+        await pilot.pause()
+        assert screen._timer is None  # type: ignore[attr-defined]
+
+
+async def test_space_jumps() -> None:
+    async with _FrameApp().run_test(size=(80, 24)) as pilot:
+        pilot.app.push_screen(GameScreen())
+        await pilot.pause()
+        await pilot.press("space")
+        await pilot.pause()
+        assert pilot.app.screen.model.airborne is True  # type: ignore[attr-defined]
+
+
+async def test_arrows_move_the_hero() -> None:
+    async with _FrameApp().run_test(size=(80, 24)) as pilot:
+        pilot.app.push_screen(GameScreen())
+        await pilot.pause()
+        model = pilot.app.screen.model  # type: ignore[attr-defined]
+        start = model.hero_col
+        await pilot.press("right")
+        await pilot.pause()
+        assert model.hero_col > start
+        back = model.hero_col
+        await pilot.press("left")
+        await pilot.pause()
+        assert model.hero_col < back
+
+
+async def test_plus_and_minus_change_speed() -> None:
+    async with _FrameApp().run_test(size=(80, 24)) as pilot:
+        pilot.app.push_screen(GameScreen())
+        await pilot.pause()
+        model = pilot.app.screen.model  # type: ignore[attr-defined]
+        start = model.bpm
+        await pilot.press("+")
+        await pilot.pause()
+        assert model.bpm == start + 10
+        await pilot.press("-")
+        await pilot.pause()
+        assert model.bpm == start
+
+
+async def test_speed_clamps_when_spammed() -> None:
+    async with _FrameApp().run_test(size=(80, 24)) as pilot:
+        pilot.app.push_screen(GameScreen())
+        await pilot.pause()
+        for _ in range(40):
+            await pilot.press("-")
+        await pilot.pause()
+        assert pilot.app.screen.model.bpm == MIN_BPM  # type: ignore[attr-defined]
+        for _ in range(60):
+            await pilot.press("+")
+        await pilot.pause()
+        assert pilot.app.screen.model.bpm == MAX_BPM  # type: ignore[attr-defined]
+
+
+async def test_leave_mid_jump_is_clean() -> None:
+    async with _FrameApp().run_test(size=(80, 24)) as pilot:
+        pilot.app.push_screen(GameScreen())
+        await pilot.pause()
+        await pilot.press("space")  # airborne
+        await pilot.press("escape")  # leave mid-jump
+        await pilot.pause()
+        assert not isinstance(pilot.app.screen, GameScreen)
