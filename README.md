@@ -13,6 +13,14 @@
   <a href="https://github.com/peternaame-boop/ytm-player/blob/master/LICENSE"><img src="https://img.shields.io/github/license/peternaame-boop/ytm-player?style=for-the-badge&logo=opensourceinitiative&color=ff4e45&labelColor=0f0f0f&logoColor=ff4e45" alt="License"></a>
 </p>
 
+> [!NOTE]
+> **Personal fork.** This is a fork of [ytm-player](https://github.com/peternaame-boop/ytm-player)
+> by [@peternaame-boop](https://github.com/peternaame-boop) (MIT — see [LICENSE](LICENSE)),
+> restyled after [spotify-tui](https://github.com/Rigellute/spotify-tui)'s layout, with a
+> centered lyrics popup and a little note-jumping minigame added on top.
+> **All credit for ytm-player goes upstream** — for real releases, docs and support, use the
+> original repo. This fork only tracks local customizations and is not a drop-in replacement.
+
 <p align="center">
   <a href="#install"><img src="https://img.shields.io/badge/Install-ff4e45?style=for-the-badge&labelColor=0f0f0f" alt="Install"></a>&nbsp;
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-ff4e45?style=for-the-badge&labelColor=0f0f0f" alt="Quickstart"></a>&nbsp;
