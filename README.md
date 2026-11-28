@@ -21,6 +21,12 @@
 > **All credit for ytm-player goes upstream** — for real releases, docs and support, use the
 > original repo. This fork only tracks local customizations and is not a drop-in replacement.
 
+> [!NOTE]
+> **AI assistance.** This fork's customizations were developed with the help of an AI
+> coding agent (OpenCode) under human direction: the design decisions, testing on a real
+> setup and every change are human-approved. Commits made with AI help carry an
+> `Assisted-by:` trailer. Upstream ytm-player is not affiliated with this fork.
+
 <p align="center">
   <a href="#install"><img src="https://img.shields.io/badge/Install-ff4e45?style=for-the-badge&labelColor=0f0f0f" alt="Install"></a>&nbsp;
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-ff4e45?style=for-the-badge&labelColor=0f0f0f" alt="Quickstart"></a>&nbsp;
